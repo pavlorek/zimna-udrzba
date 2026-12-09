@@ -40,6 +40,13 @@
     --td:#64748b; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
 }
 *{box-sizing:border-box}
+:root{--cardbg:var(--panel)}
+#fxBg{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none}
+body.fx{background:transparent;--cardbg:color-mix(in srgb,var(--panel) 64%,transparent)}
+body.fx .kpi,body.fx .tablewrap{background:color-mix(in srgb,var(--panel2) 72%,transparent)}
+body.fx .card{backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);border-color:color-mix(in srgb,var(--line) 60%,transparent)}
+body.fx header.top{background:color-mix(in srgb,var(--panel) 70%,transparent);border-bottom-color:transparent}
+body.fx .foot,body.fx footer{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
 html,body{margin:0}
 body{background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:var(--accent)}
@@ -62,7 +69,7 @@ header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--b
 .btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .upd{color:var(--muted);font-size:12px;white-space:nowrap;flex:none}
 .grid{display:grid;gap:14px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:16px;min-width:0}
+.card{background:var(--cardbg);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:16px;min-width:0}
 .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:12px}
 .cards>*{grid-column:span 6;margin-top:0!important}
@@ -414,6 +421,7 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
   <label>Zvuk pri upozornení<select id="sSnd"><option value="1">Áno</option><option value="0">Nie</option></select></label>
   <label>Rýchlosť animácie mapy<select id="sSpeed"><option value="4000">veľmi pomaly (4 s/h)</option><option value="3000">pomaly (3 s/h)</option><option value="2000">stredne (2 s/h)</option><option value="1200">rýchlejšie (1,2 s/h)</option><option value="700">rýchlo (0,7 s/h)</option></select></label>
   <label>Podrobnosti na karte Stav teraz<select id="sNowDet"><option value="0">Skryť</option><option value="1">Zobraziť</option></select></label>
+  <label>Animované pozadie podľa počasia<select id="sFx"><option value="1">Zapnuté</option><option value="0">Vypnuté</option></select></label>
   <label>Hodnoty na osiach grafov<select id="sAxis"><option value="1">Zobraziť</option><option value="0">Skryť (graf na celú šírku)</option></select></label>
   <div class="note" style="margin:10px 0 4px">Graf teplôt a zrážok – zobrazené série</div><div id="sSer" class="cordl"></div>
   <label>Doladiť váhy podľa presnosti<select id="sAutoW"><option value="0">Nie (pevné váhy)</option><option value="1">Áno (po 24 h meraní)</option></select></label>
@@ -461,7 +469,7 @@ const DAYF=['nedeľa','pondelok','utorok','streda','štvrtok','piatok','sobota']
 const CARDS_OLD=[['fVer','Presnosť modelov (meranie SHMÚ)'],['fSum','Najbližších 48 h (mobil)'],['fMain','Graf teplôt a zrážok'],['fNow','Nowcast po 15 minútach'],['fEns','Pravdepodobnosti z ensemblov'],['fPc','Pravdepodobnostný konsenzus']];
 const CARDS=[['cStatus','Stav teraz',1],['cAction','Najbližší zásah',1],['fMain','Graf teplôt a zrážok'],['cTbl','Hodinová tabuľka'],['cMatrix','Počasie po hodinách · porovnanie modelov'],['fMap','Animácia zrážok (ALADIN)'],['sum','Najbližších 48 h',1],['fZone','Plán zásahu podľa zón'],['fNow','Nowcast po 15 minútach'],['fEns','Pravdepodobnosti z ensemblov'],['fPc','Pravdepodobnostný konsenzus'],['fVer','Presnosť modelov (meranie SHMÚ)']];
 const CARD_DEF_OFF={sum:1,fZone:1,fNow:1,fEns:1,fPc:1,fVer:1};
-const DEF={plow:3,lead:1,mode:'balanced',hor:12,ref:15,snd:'1',theme:'auto',fmSpeed:2000,show:{},autoW:'0',nowDet:'0',vis:null,order:null,axis:'auto',ser:null};
+const DEF={plow:3,lead:1,mode:'balanced',hor:12,ref:15,snd:'1',theme:'auto',fmSpeed:2000,show:{},autoW:'0',nowDet:'0',vis:null,order:null,axis:'auto',ser:null,fx:'1'};
 let S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem('zu_set')||'{}')); if(!localStorage.getItem('zu_v3')){S.lead=1; localStorage.setItem('zu_v3','1'); localStorage.setItem('zu_set',JSON.stringify(S));}}catch(e){}
 if(!S.vis){ S.vis={}; for(const [id] of CARDS) S.vis[id]=!CARD_DEF_OFF[id]; S.vis.sum=false; if(S.show) for(const k in S.show) if(S.show[k]) S.vis[k==='fSum'?'sum':k]=true; }
@@ -813,7 +821,7 @@ function render(){
   const E=ensProbs(D.ens,keys);
   D.ctx={keys,i0,risks,cons,nowK,E}; PCW=Object.assign({},autoWeights()||PCW0); D.ctx.pc=probCons();
   renderNow(); renderAction(); renderSummary(); renderMatrix(); renderMain(); renderNowcast(); renderEns(); renderTable(); try{renderZones()}catch(e){console.error(e)} try{vfStore(); renderVer(); verFetch();}catch(e){console.error(e)} try{renderPc()}catch(e){console.error(e)} try{renderFmap()}catch(e){console.error(e)}
-  checkAlerts();
+  checkAlerts(); try{fxUpdate()}catch(e){console.error(e)}
   $('upd').textContent='Aktualizované '+D.fetched.toLocaleTimeString('sk-SK',{hour:'2-digit',minute:'2-digit'});
 }
 function lvlPill(L,txt){return `<span class="pill L${L}">${txt||LVL[L].s}</span>`}
@@ -834,7 +842,7 @@ function renderNow(){
   const [ic,tx]=wx(cur.code);
   $('stBig').textContent=c.L>0?c.tag:`${ic} ${tx||'Bez rizika'}`;
   $('stWhy').innerHTML=(c.why&&c.why.length?c.why.join(' · '):'Povrch nad bodom mrazu alebo bez zrážok.')+(nxt.L>c.L?` <br><b>Do 3 h:</b> ${lvlPill(nxt.L,nxt.tag)}`:'')+`<br><span class="note">Zdroj: ${cur.src==='aladin'?'SHMÚ ALADIN':(aldState==='loading'?'Open-Meteo, ALADIN sa načítava…':'Open-Meteo (ALADIN nedostupný)')}${cur.src==='aladin'&&omNow?' · Open-Meteo '+fmt(omNow.t2)+' °C':''}${metNow?' · yr.no '+fmt(metNow.t2)+' °C':''}</span>`;
-  $('cStatus').style.background=`linear-gradient(135deg,var(--l${c.L}bg),var(--panel) 60%)`;
+  $('cStatus').style.background=`linear-gradient(135deg,color-mix(in srgb,var(--l${c.L}bg) 85%,transparent),var(--cardbg) 60%)`;
   const NA=D.na&&D.na.n>0&&Date.now()-D.na.fetched<90*60e3?D.na:null;
   if(NA){ const mt=D.raw&&D.raw.prim&&D.raw.prim[i0]?D.raw.prim[i0].t2:t2; t2=NA.t; if(NA.td!=null) td=NA.td;
     $('stWhy').insertAdjacentHTML('beforeend',`<br><span class="note">Teplota a rosný bod: meranie Netatmo (${NA.n} st. pri areáli${NA.rh!=null?', vlhkosť '+NA.rh+' %':''}${NA.rain1h?', zrážky '+fmt(NA.rain1h)+' mm/h':''}) · model ${fmt(mt)} °C${D.series._cor&&D.series._cor.aladin!=null?` · predpoveď ALADIN opravená o ${D.series._cor.aladin>0?'+':''}${fmt(D.series._cor.aladin)} °C (slabne do 6 h)`:''}</span>`); }
@@ -884,7 +892,7 @@ function renderAction(){
     return;
   }
   const startK=nkey(ev.startN), nowN=keyNum(nowK), c0=cons[ev.on];
-  $('cAction').style.background=`linear-gradient(135deg,var(--l${c0.L}bg),var(--panel) 65%)`;
+  $('cAction').style.background=`linear-gradient(135deg,color-mix(in srgb,var(--l${c0.L}bg) 85%,transparent),var(--cardbg) 65%)`;
   $('acWhen').textContent=ev.startN<=nowN?'TERAZ':T(startK);
   $('acWhat').innerHTML=lvlPill(c0.L,ev.kind);
   updCountdown();
@@ -1249,6 +1257,66 @@ function renderTable(){
 }
 
 
+/* ---------- animované pozadie podľa aktuálneho počasia ---------- */
+const FX={cv:null,ctx:null,w:0,h:0,dpr:1,scene:null,parts:[],clouds:[],stars:[],last:0,raf:0,bg:null};
+function fxOn(){ return S.fx!=='0'; }
+function sunAlt(d){ // približná výška Slnka v stupňoch pre areál
+  const rad=Math.PI/180, n=(d-Date.UTC(d.getUTCFullYear(),0,1))/864e5, decl=-23.44*Math.cos(rad*360/365*(n+10));
+  const utcH=d.getUTCHours()+d.getUTCMinutes()/60, solar=(utcH+LON/15-12)*15;
+  return Math.asin(Math.sin(LAT*rad)*Math.sin(decl*rad)+Math.cos(LAT*rad)*Math.cos(decl*rad)*Math.cos(solar*rad))/rad; }
+function fxScene(){
+  let x=null; try{ const {i0}=D.ctx; x=D.series.prim[i0]; }catch(e){}
+  const c=x&&x.code!=null?x.code:2, sn=x?x.snow||0:0, rn=x?x.rain||0:0, cc=x&&x.cloud!=null?x.cloud:null;
+  const alt=sunAlt(new Date()), night=alt<-4, dusk=alt>=-4&&alt<6;
+  let type='clear';
+  if(sn>=0.03||[71,73,75,77,85,86].includes(c)) type='snow';
+  else if(rn>=0.05||(c>=51&&c<=67)||(c>=80&&c<=82)) type='rain';
+  else if(c===45||c===48) type='fog';
+  else if(c===3||(cc!=null&&cc>=75)) type='cloudy';
+  else if(c===2||(cc!=null&&cc>=35)) type='partly';
+  const inten=type==='snow'?Math.min(1,0.25+sn/1.2):type==='rain'?Math.min(1,0.25+rn/3):0.5;
+  return {type,night,dusk,inten,key:type+night+dusk+Math.round(inten*4)}; }
+function fxSky(s){
+  const P={clear:[['#3a8fd9','#8cc7f2'],['#0b1530','#1d2e57']],partly:[['#4f8fcc','#a9cfee'],['#0e1830','#25334f']],cloudy:[['#7d8ea3','#c3ccd6'],['#141b28','#2a3342']],
+    fog:[['#a7b0ba','#dfe3e7'],['#1a2029','#363d47']],rain:[['#55657a','#9aa7b6'],['#10161f','#26303d']],snow:[['#8e9db0','#dbe3ec'],['#151c29','#2f3a4c']]};
+  let [a,b]=P[s.type][s.night?1:0]; if(s.dusk&&!s.night){ a='#5b6f9a'; b=s.type==='clear'||s.type==='partly'?'#f2b38a':'#b8a6a6'; }
+  return [a,b]; }
+function fxResize(){ const c=FX.cv; FX.dpr=Math.min(2,devicePixelRatio||1); FX.w=innerWidth; FX.h=innerHeight;
+  c.width=Math.round(FX.w*FX.dpr); c.height=Math.round(FX.h*FX.dpr); FX.ctx.setTransform(FX.dpr,0,0,FX.dpr,0,0); fxBuild(true); }
+function fxBuild(keep){
+  const s=FX.scene; if(!s) return; const W=FX.w,H=FX.h, mob=W<700, R=Math.random;
+  const [a,b]=fxSky(s); const g=FX.ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,a); g.addColorStop(1,b); FX.bg=g;
+  const nc={clear:0,partly:4,cloudy:8,fog:5,rain:8,snow:7}[s.type]*(mob?.7:1);
+  if(!keep||FX.clouds.length!==Math.round(nc)) FX.clouds=Array.from({length:Math.round(nc)},()=>({x:R()*W*1.4-W*.2,y:R()*H*(s.type==='fog'?1:.55),r:(mob?120:200)*(0.7+R()*.8),v:(0.04+R()*.08)*(s.type==='fog'?2:1),a:(s.night?0.10:0.22)+R()*.15}));
+  FX.stars=s.night&&(s.type==='clear'||s.type==='partly')?Array.from({length:mob?60:120},()=>({x:R()*W,y:R()*H*.6,r:R()*1.2+.3,p:R()*6.28})):[];
+  const np=s.type==='snow'?Math.round((mob?70:150)*s.inten):s.type==='rain'?Math.round((mob?80:170)*s.inten):0;
+  FX.parts=Array.from({length:np},()=>fxPart(true)); }
+function fxPart(any){ const s=FX.scene, W=FX.w,H=FX.h, R=Math.random;
+  if(s.type==='snow') return {x:R()*W,y:any?R()*H:-10,r:1+R()*2.6,vy:.35+R()*.8,ph:R()*6.28,sw:.3+R()*.8};
+  return {x:R()*(W+200)-100,y:any?R()*H:-20,l:10+R()*14,vy:7+R()*5}; }
+function fxFrame(t){
+  FX.raf=0; if(!fxOn()||document.hidden) return;
+  const dt=Math.min(50,t-(FX.last||t)); if(t-FX.last<30){ FX.raf=requestAnimationFrame(fxFrame); return; } FX.last=t; const k=dt/16.7;
+  const c=FX.ctx, W=FX.w, H=FX.h, s=FX.scene; c.fillStyle=FX.bg; c.fillRect(0,0,W,H);
+  if(s.type==='clear'&&!s.night){ const gx=W*.82, gy=H*.12, rg=c.createRadialGradient(gx,gy,0,gx,gy,Math.max(W,H)*.45); rg.addColorStop(0,'rgba(255,244,214,.55)'); rg.addColorStop(.25,'rgba(255,236,190,.18)'); rg.addColorStop(1,'rgba(255,236,190,0)'); c.fillStyle=rg; c.fillRect(0,0,W,H); }
+  for(const st of FX.stars){ st.p+=.03*k; c.globalAlpha=.35+.35*Math.sin(st.p); c.fillStyle='#fff'; c.beginPath(); c.arc(st.x,st.y,st.r,0,6.283); c.fill(); }
+  c.globalAlpha=1;
+  const cl=s.night?'200,210,230':'255,255,255';
+  for(const q of FX.clouds){ q.x+=q.v*k; if(q.x-q.r>W) q.x=-q.r*1.5; const rg=c.createRadialGradient(q.x,q.y,0,q.x,q.y,q.r); rg.addColorStop(0,`rgba(${cl},${q.a})`); rg.addColorStop(1,`rgba(${cl},0)`); c.fillStyle=rg;
+    c.fillRect(q.x-q.r,q.y-q.r,q.r*2,q.r*2); }
+  if(s.type==='snow'){ c.fillStyle='rgba(255,255,255,.85)'; for(const p of FX.parts){ p.y+=p.vy*k; p.ph+=.02*k; p.x+=Math.sin(p.ph)*p.sw*.6*k; if(p.y>H+5){ Object.assign(p,fxPart(false)); } c.beginPath(); c.arc(p.x,p.y,p.r,0,6.283); c.fill(); } }
+  else if(s.type==='rain'){ c.strokeStyle=s.night?'rgba(170,190,220,.45)':'rgba(230,240,255,.55)'; c.lineWidth=1.1; c.beginPath();
+    for(const p of FX.parts){ p.y+=p.vy*k; p.x+=p.vy*.18*k; if(p.y>H+20){ Object.assign(p,fxPart(false)); } c.moveTo(p.x,p.y); c.lineTo(p.x-p.l*.18,p.y-p.l); } c.stroke(); }
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches) FX.raf=requestAnimationFrame(fxFrame); }
+function fxUpdate(){
+  document.body.classList.toggle('fx',fxOn());
+  if(!fxOn()){ if(FX.cv) FX.cv.style.display='none'; return; }
+  if(!FX.cv){ FX.cv=document.createElement('canvas'); FX.cv.id='fxBg'; FX.cv.setAttribute('aria-hidden','true'); document.body.prepend(FX.cv); FX.ctx=FX.cv.getContext('2d');
+    addEventListener('resize',()=>{ if(fxOn()) fxResize(); }); document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&fxOn()&&!FX.raf) FX.raf=requestAnimationFrame(fxFrame); }); }
+  FX.cv.style.display=''; const sc=fxScene(); const changed=!FX.scene||FX.scene.key!==sc.key; FX.scene=sc;
+  if(changed||!FX.w) fxResize(); if(!FX.raf) FX.raf=requestAnimationFrame(fxFrame); }
+fxUpdate();
+
 let audioCtx=null;
 function beep(n=3){ if(S.snd!=='1') return; try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)(); for(let i=0;i<n;i++){const o=audioCtx.createOscillator(),g=audioCtx.createGain(); o.frequency.value=i%2?660:880; o.connect(g); g.connect(audioCtx.destination); const t=audioCtx.currentTime+i*.28; g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.25,t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+.24); o.start(t); o.stop(t+.25);} }catch(e){} }
 async function notify(title,body){
@@ -1305,7 +1373,7 @@ $('bCopy').onclick=()=>{ if(!D) return; const {keys,i0,cons,nowK}=D.ctx, ev=D.ac
   navigator.clipboard.writeText(t).then(()=>{$('bCopy').textContent='✓ Skopírované'; setTimeout(()=>$('bCopy').textContent='📋 Prehľad pre zmenu',2000)},()=>prompt('Skopírujte:',t)); };
 
 /* settings */
-$('bSet').onclick=()=>{ $('sPlow').value=S.plow; $('sLead').value=S.lead; $('sMode').value=S.mode; $('sHor').value=S.hor; $('sRef').value=S.ref; $('sSnd').value=S.snd; $('sTheme').value=S.theme; $('sSpeed').value=String(S.fmSpeed||2000); $('sAutoW').value=S.autoW||'0'; $('sNowDet').value=S.nowDet||'0'; $('sAxis').value=S.axis==='0'?'0':'1';
+$('bSet').onclick=()=>{ $('sPlow').value=S.plow; $('sLead').value=S.lead; $('sMode').value=S.mode; $('sHor').value=S.hor; $('sRef').value=S.ref; $('sSnd').value=S.snd; $('sTheme').value=S.theme; $('sSpeed').value=String(S.fmSpeed||2000); $('sAutoW').value=S.autoW||'0'; $('sNowDet').value=S.nowDet||'0'; $('sAxis').value=S.axis==='0'?'0':'1'; $('sFx').value=S.fx==='0'?'0':'1';
   $('sSer').innerHTML=SER.map(x=>`<label class="chk crow"><input type="checkbox" data-s="${x[0]}"${serOn(x[0])?' checked':''}> <i style="display:inline-block;width:12px;height:${x[3]?9:3}px;border-radius:2px;background:${css(x[2])}"></i> ${x[1]}</label>`).join('');
   $('sCards').innerHTML='<div class="cordl">'+cardOrder().map(id=>{ const n=CARDS.find(c=>c[0]===id)[1]; return `<div class="crow" data-c="${id}"><label class="chk"><input type="checkbox"${S.vis[id]?' checked':''}> ${n}</label><button type="button" data-m="-1" aria-label="Posunúť vyššie">↑</button><button type="button" data-m="1" aria-label="Posunúť nižšie">↓</button></div>`; }).join('')+'</div>'; $('dlg').showModal(); };
 $('sCards').addEventListener('click',e=>{ const b=e.target.closest('button[data-m]'); if(!b) return; const r=b.closest('.crow'), m=+b.dataset.m;
@@ -1320,9 +1388,9 @@ function applyCards(){ const o=cardOrder(), small=new Set(CARDS.filter(c=>c[2]).
   for(const id of vis){ if(small.has(id)) g.push(id); else flush(); } flush(); }
 applyCards();
 $('bTest').onclick=()=>notify('❄ Test upozornenia','Takto bude vyzerať upozornenie pri zhoršení situácie.');
-$('bSave').onclick=()=>{ S.plow=+$('sPlow').value||3; S.lead=+$('sLead').value||0; S.mode=$('sMode').value; S.hor=+$('sHor').value||12; S.ref=Math.max(5,+$('sRef').value||15); S.snd=$('sSnd').value; S.theme=$('sTheme').value; S.fmSpeed=+$('sSpeed').value||2000; S.autoW=$('sAutoW').value; S.nowDet=$('sNowDet').value; S.axis=$('sAxis').value; S.ser={}; document.querySelectorAll('#sSer input').forEach(c=>S.ser[c.dataset.s]=c.checked);
+$('bSave').onclick=()=>{ S.plow=+$('sPlow').value||3; S.lead=+$('sLead').value||0; S.mode=$('sMode').value; S.hor=+$('sHor').value||12; S.ref=Math.max(5,+$('sRef').value||15); S.snd=$('sSnd').value; S.theme=$('sTheme').value; S.fmSpeed=+$('sSpeed').value||2000; S.autoW=$('sAutoW').value; S.nowDet=$('sNowDet').value; S.axis=$('sAxis').value; S.fx=$('sFx').value; S.ser={}; document.querySelectorAll('#sSer input').forEach(c=>S.ser[c.dataset.s]=c.checked);
   S.vis={}; S.order=[]; document.querySelectorAll('#sCards .crow').forEach(r=>{ S.order.push(r.dataset.c); S.vis[r.dataset.c]=r.querySelector('input').checked; }); applyCards();
-  lsSet('zu_set',JSON.stringify(S)); $('dlg').close(); applyTheme(); if(D) render(); schedule(); };
+  lsSet('zu_set',JSON.stringify(S)); $('dlg').close(); applyTheme(); if(D) render(); else fxUpdate(); schedule(); };
 document.querySelectorAll('details.nofold').forEach(d=>{ d.open=true; d.querySelector('summary').addEventListener('click',e=>e.preventDefault()); });
 document.querySelectorAll('details.fold:not(.nofold)').forEach(d=>{ if(lsGet('zu_open_'+d.id)==='1') d.open=true;
   d.addEventListener('toggle',()=>{ lsSet('zu_open_'+d.id,d.open?'1':'0'); if(d.open) Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}}); }); });
