@@ -358,11 +358,11 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
   <details class="card fold nofold" id="fMain" open>
     <summary><span>Graf: teplota vzduchu, povrchu, rosný bod a zrážky</span><span class="chev">▾</span></summary>
     <div class="fbody">
-      <div class="tabs" id="chRange" style="justify-content:flex-end;margin-bottom:6px"><button class="btn" id="bTip" title="Zobrazovať hodnoty po ťuknutí na graf">ⓘ Info</button><button class="btn on" data-h="48">48 h</button><button class="btn" data-h="72">72 h</button></div>
+      <div class="tabs" id="chRange" style="justify-content:flex-end;margin-bottom:6px"><button class="btn" id="bLeg" title="Zobraziť legendu a popis grafu">Legenda</button><button class="btn" id="bTip" title="Zobrazovať hodnoty po ťuknutí na graf">ⓘ Info</button><button class="btn on" data-h="48">48 h</button><button class="btn" data-h="72">72 h</button></div>
       <div class="zhint" id="zhMain"></div>
       <div class="chartbox"><canvas id="chMain"></canvas></div>
-      <div class="ckey" id="ckMain"></div>
-      <div class="legend"><span>Stĺpce dážď/sneh = vážený konsenzus modelov (ALADIN SHMÚ, ALADIN ČHMÚ, HARMONIE, ICON-EU, yr.no). Podfarbenie pozadia = úroveň rizika (konsenzus). Čiarkovaná línia = 0 °C. Zoom: dva prsty, posun: jeden prst, dvojité ťuknutie = späť. Hodnoty po ťuknutí: tlačidlo ⓘ Info. Série a osi: Nastavenia.</span></div>
+      <div class="ckey legx" id="ckMain"></div>
+      <div class="legend legx"><span>Stĺpce dážď/sneh = vážený konsenzus modelov (ALADIN SHMÚ, ALADIN ČHMÚ, HARMONIE, ICON-EU, yr.no). Podfarbenie pozadia = úroveň rizika (konsenzus). Čiarkovaná línia = 0 °C. Zoom: dva prsty, posun: jeden prst, dvojité ťuknutie = späť. Hodnoty po ťuknutí: tlačidlo ⓘ Info. Série a osi: Nastavenia.</span></div>
     </div>
   </details>
   <details class="card fold" id="fNow">
@@ -1112,6 +1112,10 @@ function baseOpts(){
 function axOn(){ return S.axis!=='0'; }
 function tipOn(){ return lsGet('zu_tip')==='1'; }
 function updTipBtn(){ const b=$('bTip'); if(b) b.classList.toggle('on',tipOn()); }
+function legOn(){ return lsGet('zu_leg')==='1'; }
+function updLeg(){ $('bLeg').classList.toggle('on',legOn()); document.querySelectorAll('#fMain .legx').forEach(e=>e.style.display=legOn()?'':'none'); }
+$('bLeg').onclick=()=>{ lsSet('zu_leg',legOn()?'0':'1'); updLeg(); };
+updLeg();
 $('bTip').onclick=()=>{ lsSet('zu_tip',tipOn()?'0':'1'); updTipBtn(); if(D){ renderMain(); renderNowcast(); renderEns(); } };
 updTipBtn();
 function narrow(sc){ sc.width=axOn()?Math.min(sc.width,30):0; }
