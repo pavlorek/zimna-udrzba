@@ -358,11 +358,11 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
   <details class="card fold nofold" id="fMain" open>
     <summary><span>Graf: teplota vzduchu, povrchu, rosný bod a zrážky</span><span class="chev">▾</span></summary>
     <div class="fbody">
-      <div class="tabs" id="chRange" style="justify-content:flex-end;margin-bottom:6px"><button class="btn on" data-h="48">48 h</button><button class="btn" data-h="72">72 h</button></div>
+      <div class="tabs" id="chRange" style="justify-content:flex-end;margin-bottom:6px"><button class="btn" id="bTip" title="Zobrazovať hodnoty po ťuknutí na graf">ⓘ Info</button><button class="btn on" data-h="48">48 h</button><button class="btn" data-h="72">72 h</button></div>
       <div class="zhint" id="zhMain"></div>
       <div class="chartbox"><canvas id="chMain"></canvas></div>
       <div class="ckey" id="ckMain"></div>
-      <div class="legend"><span>Podfarbenie pozadia = úroveň rizika (konsenzus). Čiarkovaná línia = 0 °C. Zoom: dva prsty (roztiahnuť / stiahnuť), dvojité ťuknutie = späť. Série a hodnoty osí: Nastavenia.</span></div>
+      <div class="legend"><span>Podfarbenie pozadia = úroveň rizika (konsenzus). Čiarkovaná línia = 0 °C. Zoom: dva prsty, posun: jeden prst, dvojité ťuknutie = späť. Hodnoty po ťuknutí: tlačidlo ⓘ Info. Série a osi: Nastavenia.</span></div>
     </div>
   </details>
   <details class="card fold" id="fNow">
@@ -411,7 +411,7 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
   <label>Zvuk pri upozornení<select id="sSnd"><option value="1">Áno</option><option value="0">Nie</option></select></label>
   <label>Rýchlosť animácie mapy<select id="sSpeed"><option value="4000">veľmi pomaly (4 s/h)</option><option value="3000">pomaly (3 s/h)</option><option value="2000">stredne (2 s/h)</option><option value="1200">rýchlejšie (1,2 s/h)</option><option value="700">rýchlo (0,7 s/h)</option></select></label>
   <label>Podrobnosti na karte Stav teraz<select id="sNowDet"><option value="0">Skryť</option><option value="1">Zobraziť</option></select></label>
-  <label>Hodnoty na osiach grafov<select id="sAxis"><option value="auto">Auto (na mobile skryť)</option><option value="1">Zobraziť</option><option value="0">Skryť (graf na celú šírku)</option></select></label>
+  <label>Hodnoty na osiach grafov<select id="sAxis"><option value="1">Zobraziť</option><option value="0">Skryť (graf na celú šírku)</option></select></label>
   <div class="note" style="margin:10px 0 4px">Graf teplôt a zrážok – zobrazené série</div><div id="sSer" class="cordl"></div>
   <label>Doladiť váhy podľa presnosti<select id="sAutoW"><option value="0">Nie (pevné váhy)</option><option value="1">Áno (po 24 h meraní)</option></select></label>
   <div class="setcards"><div class="note" style="margin:10px 0 4px">Karty: zapnúť / vypnúť a poradie (↑ ↓)</div><div id="sCards"></div></div>
@@ -1101,15 +1101,19 @@ function bgPlugin(levels){return {id:'bg',beforeDatasetsDraw(ch){const {ctx,char
   ctx.restore();}}}
 function baseOpts(){
   const grid=css('--line'), tc=css('--muted');
-  return {responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},
+  return {responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},events:tipOn()?['mousemove','mouseout','click','touchstart','touchmove']:[],
     layout:{padding:{top:axOn()?20:2,left:0,right:0}},
-    plugins:{legend:{labels:{color:tc,boxWidth:12,usePointStyle:true}},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+(c.parsed.y==null?'–':fmt(c.parsed.y,c.dataset.yAxisID==='y2'?1:1))+(c.dataset.yAxisID==='y2'?'':(c.chart.options.scales.y.title.text==='%'?' %':' °C'))}}},
+    plugins:{legend:{labels:{color:tc,boxWidth:12,usePointStyle:true}},tooltip:{enabled:tipOn(),callbacks:{label:c=>' '+c.dataset.label+': '+(c.parsed.y==null?'–':fmt(c.parsed.y,c.dataset.yAxisID==='y2'?1:1))+(c.dataset.yAxisID==='y2'?'':(c.chart.options.scales.y.title.text==='%'?' %':' °C'))}}},
     scales:{x:{ticks:{color:tc,maxRotation:0,autoSkip:true,autoSkipPadding:10,font:{size:10.5}},grid:{color:grid}},
       y:{position:'left',title:{display:false,text:'°C'},ticks:{display:axOn(),color:tc,padding:2,font:{size:10},maxTicksLimit:8},grid:{color:grid,drawTicks:false},border:{display:false},afterFit:narrow},
       y2:{position:'right',min:0,suggestedMax:2,title:{display:false,text:'mm / cm'},ticks:{display:axOn(),color:tc,padding:2,font:{size:10},maxTicksLimit:8},grid:{display:false,drawTicks:false},border:{display:false},afterFit:narrow}}};
 }
 /* osi: úzke, jednotky nad osou; voliteľne skryté (Nastavenia) */
-function axOn(){ const a=S.axis||'auto'; return a==='1'||(a==='auto'&&!MOB.matches); }
+function axOn(){ return S.axis!=='0'; }
+function tipOn(){ return lsGet('zu_tip')==='1'; }
+function updTipBtn(){ const b=$('bTip'); if(b) b.classList.toggle('on',tipOn()); }
+$('bTip').onclick=()=>{ lsSet('zu_tip',tipOn()?'0':'1'); updTipBtn(); if(D){ renderMain(); renderNowcast(); renderEns(); } };
+updTipBtn();
 function narrow(sc){ sc.width=axOn()?Math.min(sc.width,30):0; }
 const unitPlugin={id:'units',afterDraw(ch){ if(!axOn()) return; const {ctx,chartArea:a,scales}=ch; ctx.save(); ctx.font='600 10.5px system-ui,sans-serif'; ctx.fillStyle=css('--muted'); ctx.textBaseline='bottom';
   for(const [id,al] of [['y','left'],['y2','right']]){ const s=scales[id]; if(!s||!s.options.display||s.options.ticks.display===false) continue; const t=s.options.title&&s.options.title.text; if(!t) continue;
@@ -1125,14 +1129,15 @@ function zoomable(ch,hint){
     const full=a===0&&b===n-1; X().min=full?undefined:a; X().max=full?undefined:b; ch.update('none');
     if(hint) hint.textContent=full?'':`Zoom ${b-a+1} h · dvojité ťuknutie = späť`; };
   const idxAt=px=>{const s=ch.scales.x; return s.getValueForPixel(px);};
-  let p=null, lastTap=0;
+  let p=null, p1=null, lastTap=0;
   const pts=e=>{const r=cv.getBoundingClientRect(); return [...e.touches].map(t=>t.clientX-r.left);};
   cv.addEventListener('touchstart',e=>{ if(e.touches.length===2){ const [x1,x2]=pts(e); const [a,b]=cur(); p={d:Math.max(20,Math.abs(x2-x1)),c:idxAt((x1+x2)/2),a,b,cx:(x1+x2)/2}; e.preventDefault(); }
-    else if(e.touches.length===1){ const t=Date.now(); if(t-lastTap<300){ set(0,N()-1); e.preventDefault(); } lastTap=t; } },{passive:false});
-  cv.addEventListener('touchmove',e=>{ if(!p||e.touches.length!==2) return; e.preventDefault(); const [x1,x2]=pts(e); const d=Math.max(20,Math.abs(x2-x1)), cx=(x1+x2)/2;
+    else if(e.touches.length===1){ const t=Date.now(); if(t-lastTap<300){ set(0,N()-1); e.preventDefault(); } lastTap=t; const [a,b]=cur(); p1={x:pts(e)[0],a,b}; } },{passive:false});
+  cv.addEventListener('touchmove',e=>{ if(p1&&e.touches.length===1&&!tipOn()){ const [a,b]=cur(); if(a===0&&b===N()-1) return; e.preventDefault(); const s=ch.scales.x, ppu=(s.right-s.left)/Math.max(1,(p1.b-p1.a)); const sh=(pts(e)[0]-p1.x)/ppu; set(p1.a-sh,p1.b-sh); return; }
+    if(!p||e.touches.length!==2) return; e.preventDefault(); const [x1,x2]=pts(e); const d=Math.max(20,Math.abs(x2-x1)), cx=(x1+x2)/2;
     const k=p.d/d; const s=ch.scales.x, ppu=(s.right-s.left)/Math.max(1,(p.b-p.a)); const shift=(cx-p.cx)/ppu*k;
     set(p.c-(p.c-p.a)*k-shift, p.c+(p.b-p.c)*k-shift); },{passive:false});
-  cv.addEventListener('touchend',e=>{ if(e.touches.length<2) p=null; });
+  cv.addEventListener('touchend',e=>{ if(e.touches.length<2) p=null; if(!e.touches.length) p1=null; });
   cv.addEventListener('wheel',e=>{ if(!e.ctrlKey) return; e.preventDefault(); const r=cv.getBoundingClientRect(); const c=idxAt(e.clientX-r.left); const [a,b]=cur(); const k=e.deltaY>0?1.2:1/1.2; set(c-(c-a)*k,c+(b-c)*k); },{passive:false});
   cv.addEventListener('dblclick',()=>set(0,N()-1));
 }
@@ -1269,7 +1274,7 @@ $('bCopy').onclick=()=>{ if(!D) return; const {keys,i0,cons,nowK}=D.ctx, ev=D.ac
   navigator.clipboard.writeText(t).then(()=>{$('bCopy').textContent='✓ Skopírované'; setTimeout(()=>$('bCopy').textContent='📋 Prehľad pre zmenu',2000)},()=>prompt('Skopírujte:',t)); };
 
 /* settings */
-$('bSet').onclick=()=>{ $('sPlow').value=S.plow; $('sLead').value=S.lead; $('sMode').value=S.mode; $('sHor').value=S.hor; $('sRef').value=S.ref; $('sSnd').value=S.snd; $('sTheme').value=S.theme; $('sSpeed').value=String(S.fmSpeed||2000); $('sAutoW').value=S.autoW||'0'; $('sNowDet').value=S.nowDet||'0'; $('sAxis').value=S.axis||'auto';
+$('bSet').onclick=()=>{ $('sPlow').value=S.plow; $('sLead').value=S.lead; $('sMode').value=S.mode; $('sHor').value=S.hor; $('sRef').value=S.ref; $('sSnd').value=S.snd; $('sTheme').value=S.theme; $('sSpeed').value=String(S.fmSpeed||2000); $('sAutoW').value=S.autoW||'0'; $('sNowDet').value=S.nowDet||'0'; $('sAxis').value=S.axis==='0'?'0':'1';
   $('sSer').innerHTML=SER.map(x=>`<label class="chk crow"><input type="checkbox" data-s="${x[0]}"${serOn(x[0])?' checked':''}> <i style="display:inline-block;width:12px;height:${x[3]?9:3}px;border-radius:2px;background:${css(x[2])}"></i> ${x[1]}</label>`).join('');
   $('sCards').innerHTML='<div class="cordl">'+cardOrder().map(id=>{ const n=CARDS.find(c=>c[0]===id)[1]; return `<div class="crow" data-c="${id}"><label class="chk"><input type="checkbox"${S.vis[id]?' checked':''}> ${n}</label><button type="button" data-m="-1" aria-label="Posunúť vyššie">↑</button><button type="button" data-m="1" aria-label="Posunúť nižšie">↓</button></div>`; }).join('')+'</div>'; $('dlg').showModal(); };
 $('sCards').addEventListener('click',e=>{ const b=e.target.closest('button[data-m]'); if(!b) return; const r=b.closest('.crow'), m=+b.dataset.m;
@@ -1407,7 +1412,7 @@ function closeMenu(){$('mList').hidden=true;$('bMenu').setAttribute('aria-expand
 $('bMenu').onclick=e=>{e.stopPropagation();const h=!$('mList').hidden; $('mList').hidden=h; $('bMenu').setAttribute('aria-expanded',String(!h));};
 document.addEventListener('click',e=>{ if(!e.target.closest('.menu')) closeMenu(); });
 $('mList').addEventListener('click',e=>{ if(e.target.closest('button')&&e.target.id!=='bNotif') setTimeout(closeMenu,0); });
-$('chRange').onclick=e=>{const b=e.target.closest('button'); if(!b) return; rangeH=+b.dataset.h; [...$('chRange').children].forEach(x=>x.classList.toggle('on',x===b)); if(D) renderMain();};
+$('chRange').onclick=e=>{const b=e.target.closest('button[data-h]'); if(!b) return; rangeH=+b.dataset.h; [...$('chRange').querySelectorAll('[data-h]')].forEach(x=>x.classList.toggle('on',x===b)); if(D) renderMain();};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{ if(D) render(); });
 
 $('stLegend').innerHTML=ST_ORDER.map(k=>`<span><i class="dot" style="background:${ST[k].c};border-radius:3px"></i>${ST[k].n}</span>`).join('');
