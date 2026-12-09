@@ -362,7 +362,7 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
       <div class="zhint" id="zhMain"></div>
       <div class="chartbox"><canvas id="chMain"></canvas></div>
       <div class="ckey" id="ckMain"></div>
-      <div class="legend"><span>Podfarbenie pozadia = úroveň rizika (konsenzus). Čiarkovaná línia = 0 °C. Zoom: dva prsty, posun: jeden prst, dvojité ťuknutie = späť. Hodnoty po ťuknutí: tlačidlo ⓘ Info. Série a osi: Nastavenia.</span></div>
+      <div class="legend"><span>Stĺpce dážď/sneh = vážený konsenzus modelov (ALADIN SHMÚ, ALADIN ČHMÚ, HARMONIE, ICON-EU, yr.no). Podfarbenie pozadia = úroveň rizika (konsenzus). Čiarkovaná línia = 0 °C. Zoom: dva prsty, posun: jeden prst, dvojité ťuknutie = späť. Hodnoty po ťuknutí: tlačidlo ⓘ Info. Série a osi: Nastavenia.</span></div>
     </div>
   </details>
   <details class="card fold" id="fNow">
@@ -1006,16 +1006,16 @@ const PC_SNOW=['snL','sn','snH','sl'], PC_FZ=['fz','rf'], PC_RAIN=['raL','ra','r
 function probCons(){
   const {keys,risks}=D.ctx, ser=D.series, out=[];
   for(let i=0;i<keys.length;i++){
-    let W=0,pS=0,pF=0,pR=0,pA=0,mm=0,cm=0,ts=0,tsw=0; const vs={}; const vals=[];
+    let W=0,pS=0,pF=0,pR=0,pA=0,mm=0,cm=0,rr=0,ts=0,tsw=0; const vs={}; const vals=[];
     for(const k in PCW){ const a=ser[k], r=risks[k]; if(!a||!a[i]||a[i].missing||!r||!r[i]) continue; const w=PCW[k], x=a[i], st=r[i].st||'ok';
       W+=w; if(PC_SNOW.includes(st)||(x.snow||0)>=0.05) pS+=w; if(PC_FZ.includes(st)) pF+=w; if(PC_RAIN.includes(st)) pR+=w; if((x.pr||0)>=0.1) pA+=w;
-      mm+=w*(x.pr||0); cm+=w*(x.snow||0); if(x.ts!=null){ts+=w*x.ts;tsw+=w} vs[st]=(vs[st]||0)+w; }
+      mm+=w*(x.pr||0); cm+=w*(x.snow||0); rr+=w*(x.rain||0); if(x.ts!=null){ts+=w*x.ts;tsw+=w} vs[st]=(vs[st]||0)+w; }
     if(!W){ out.push(null); continue; }
     // stav: najprv rozhodne skupina s najväčšou váhou, potom najčastejší stav v nej
     const grp={snow:PC_SNOW,fz:PC_FZ,rain:PC_RAIN,dry:['ok','fr','po','ho']}; let bg='dry',bw=-1;
     for(const g in grp){ const w=grp[g].reduce((s,x)=>s+(vs[x]||0),0); if(w>bw+1e-9||(w>=bw-1e-9&&g==='fz'&&w>0)){bw=w;bg=g} }
     const st=grp[bg].reduce((a,x)=>(vs[x]||0)>(vs[a]||0)?x:a,grp[bg][0]);
-    out.push({pS:pS/W,pF:pF/W,pR:pR/W,pA:pA/W,mm:mm/W,cm:cm/W,ts:tsw?ts/tsw:null,st,n:Object.keys(vs).length?Math.round(W*100):0});
+    out.push({pS:pS/W,pF:pF/W,pR:pR/W,pA:pA/W,mm:mm/W,cm:cm/W,rr:rr/W,ts:tsw?ts/tsw:null,st,n:Object.keys(vs).length?Math.round(W*100):0});
   }
   return out;
 }
@@ -1146,7 +1146,7 @@ function mk(id,cfg){ const old=charts[id]; let keep=null; if(old){ const x=old.o
   if(keep&&cfg.options.scales&&cfg.options.scales.x){ cfg.options.scales.x.min=keep[0]; cfg.options.scales.x.max=keep[1]; }
   const cv=$(id); cv._zoomOn=0; const fresh=cv.cloneNode(); cv.replaceWith(fresh);
   charts[id]=new Chart(fresh,cfg); zoomable(charts[id],$('zh'+id.slice(2))); }
-const SER=[['t2','Vzduch (hlavná predpoveď)','--t2'],['ts','Povrch (odhad)','--ts'],['td','Rosný bod','--td'],['om','Open-Meteo vzduch','--ald'],['yr','yr.no vzduch','--yr'],['rain','Dážď mm','--rain',1],['snow','Sneh cm','--snow',1]];
+const SER=[['t2','Vzduch (hlavná predpoveď)','--t2'],['ts','Povrch (odhad)','--ts'],['td','Rosný bod','--td'],['om','Open-Meteo vzduch','--ald'],['yr','yr.no vzduch','--yr'],['rain','Dážď mm (konsenzus)','--rain',1],['snow','Sneh cm (konsenzus)','--snow',1]];
 const serOn=k=>!S.ser||S.ser[k]!==false;
 function renderMain(){
   const {keys,i0,cons,nowK}=D.ctx, b=D.series.prim, m=D.series.met, a=D.series.best_match; const end=Math.min(keys.length,i0+rangeH);
@@ -1155,6 +1155,7 @@ function renderMain(){
   const o=baseOpts();
   o.plugins.tooltip.callbacks.title=it=>whenLbl(keys[idx[it[0].dataIndex]],nowK)+' · '+(cons[idx[it[0].dataIndex]]?cons[idx[it[0].dataIndex]].tag:'');
   o.plugins.legend.display=false;
+  const PC=D.ctx.pc||[], pcv=(i,f,g)=>PC[i]?Math.round(PC[i][f]*100)/100:b[i][g];
   o.scales.y2.display=serOn('rain')||serOn('snow');
   const SK=['t2','ts','td','om','yr','rain','snow'];
   $('ckMain').innerHTML=SER.filter(x=>serOn(x[0])).map(x=>`<span><i class="${x[3]?'b':''}" style="background:${css(x[2])}"></i>${x[0]==='t2'&&b[i0]&&b[i0].src==='aladin'?'ALADIN vzduch':x[1]}</span>`).join('');
@@ -1164,8 +1165,8 @@ function renderMain(){
     {type:'line',label:'Rosný bod',data:idx.map(i=>b[i].td),borderColor:css('--td'),backgroundColor:css('--td'),borderDash:[5,4],borderWidth:1.5,pointRadius:0,tension:.3,yAxisID:'y'},
     {type:'line',label:'Open-Meteo vzduch',data:idx.map(i=>a&&a[i]?a[i].t2:null),borderColor:css('--ald'),backgroundColor:css('--ald'),borderWidth:1.2,pointRadius:0,tension:.3,yAxisID:'y'},
     {type:'line',label:'yr.no vzduch',data:idx.map(i=>m&&m[i]&&!m[i].missing?m[i].t2:null),borderColor:css('--yr'),backgroundColor:css('--yr'),borderWidth:1.2,pointRadius:0,tension:.3,yAxisID:'y',hidden:false},
-    {type:'bar',label:'Dážď mm',data:idx.map(i=>b[i].rain),backgroundColor:css('--rain'),yAxisID:'y2',stack:'p',barPercentage:1,categoryPercentage:.9},
-    {type:'bar',label:'Sneh cm',data:idx.map(i=>b[i].snow),backgroundColor:css('--snow'),yAxisID:'y2',stack:'p',barPercentage:1,categoryPercentage:.9},
+    {type:'bar',label:'Dážď mm (konsenzus)',data:idx.map(i=>pcv(i,'rr','rain')),backgroundColor:css('--rain'),yAxisID:'y2',stack:'p',barPercentage:1,categoryPercentage:.9},
+    {type:'bar',label:'Sneh cm (konsenzus)',data:idx.map(i=>pcv(i,'cm','snow')),backgroundColor:css('--snow'),yAxisID:'y2',stack:'p',barPercentage:1,categoryPercentage:.9},
   ].filter((d,j)=>serOn(SK[j]))},options:o,plugins:[bgPlugin(idx.map(i=>cons[i]?cons[i].L:0))]});
 }
 function renderNowcast(){
