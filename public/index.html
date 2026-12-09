@@ -882,9 +882,8 @@ function renderAction(){
   }
   const startK=nkey(ev.startN), nowN=keyNum(nowK), c0=cons[ev.on];
   $('cAction').style.background=`linear-gradient(135deg,var(--l${c0.L}bg),var(--panel) 65%)`;
-  const act=ev.plow>=0?'Posyp + pluhovanie':(ev.snowy?'Posyp, technika v pohotovosti':'Preventívny posyp');
   $('acWhen').textContent=ev.startN<=nowN?'TERAZ':T(startK);
-  $('acWhat').innerHTML=act+' '+lvlPill(c0.L,ev.kind);
+  $('acWhat').innerHTML=lvlPill(c0.L,ev.kind);
   updCountdown();
   drawBar(ev.end);
   const durH=ev.end-ev.on+1;
@@ -902,7 +901,7 @@ function renderAction(){
 function updCountdown(){
   const ev=D.act; if(!ev||ev.none){return}
   const nowN=keyNum(localKey(new Date())); const d=ev.startN-nowN;
-  if(d<=0){$('acCount').innerHTML='<b class="pulse" style="color:var(--l3)">Zásah prebieha / treba vyraziť</b>'; return}
+  if(d<=0){$('acCount').textContent=''; return}
   const h=Math.floor(d/36e5), m=Math.round((d%36e5)/6e4);
   $('acCount').textContent=`Výjazd o ${h?h+' h ':''}${m} min`;
 }
