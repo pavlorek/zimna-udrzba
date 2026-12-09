@@ -1145,7 +1145,7 @@ function zoomable(ch,hint){
   const set=(a,b)=>{ const n=N(); let w=b-a; if(w<5){const m=(a+b)/2; a=m-2.5; b=m+2.5; w=5;} if(w>=n-1){a=0;b=n-1;}
     if(a<0){b-=a;a=0} if(b>n-1){a-=b-(n-1);b=n-1} a=Math.max(0,Math.round(a)); b=Math.min(n-1,Math.round(b));
     const full=a===0&&b===n-1; X().min=full?undefined:a; X().max=full?undefined:b; ch.update('none');
-    if(hint) hint.textContent=full?'':`Zoom ${b-a+1} h · dvojité ťuknutie = späť`; };
+    if(hint) hint.textContent=full?'':`Zoom ${b-a+1} h · dvojité ťuknutie = celý graf`; };
   const idxAt=px=>{const s=ch.scales.x; return s.getValueForPixel(px);};
   let p=null, p1=null, lastTap=0;
   const pts=e=>{const r=cv.getBoundingClientRect(); return [...e.touches].map(t=>t.clientX-r.left);};
@@ -1160,10 +1160,12 @@ function zoomable(ch,hint){
   cv.addEventListener('dblclick',()=>set(0,N()-1));
 }
 function mk(id,cfg){ const old=charts[id]; let keep=null; if(old){ const x=old.options.scales&&old.options.scales.x; if(x&&x.min!=null&&old.data.labels.length===cfg.data.labels.length) keep=[x.min,x.max]; old.destroy(); }
+  if(!keep && id==='chMain' && !chFull && cfg.data.labels.length>24) keep=[0,23]; /* východzí pohľad: najbližších 24 h */
   cfg.plugins=(cfg.plugins||[]).concat([unitPlugin]);
   if(keep&&cfg.options.scales&&cfg.options.scales.x){ cfg.options.scales.x.min=keep[0]; cfg.options.scales.x.max=keep[1]; }
   const cv=$(id); cv._zoomOn=0; const fresh=cv.cloneNode(); cv.replaceWith(fresh);
-  charts[id]=new Chart(fresh,cfg); zoomable(charts[id],$('zh'+id.slice(2))); }
+  charts[id]=new Chart(fresh,cfg); zoomable(charts[id],$('zh'+id.slice(2))); const hz=$('zh'+id.slice(2)); if(hz) hz.textContent=keep?`Zoom ${keep[1]-keep[0]+1} h · dvojité ťuknutie = celý graf`:''; }
+let chFull=false; /* po prepnutí 48/72 h celý rozsah */
 const SER=[['t2','Vzduch (hlavná predpoveď)','--t2'],['ts','Povrch (odhad)','--ts'],['td','Rosný bod','--td'],['om','Open-Meteo vzduch','--ald'],['yr','yr.no vzduch','--yr'],['rain','Dážď mm (konsenzus)','--rain',1],['snow','Sneh cm (konsenzus)','--snow',1]];
 const serOn=k=>!S.ser||S.ser[k]!==false;
 function renderMain(){
@@ -1431,7 +1433,7 @@ function closeMenu(){$('mList').hidden=true;$('bMenu').setAttribute('aria-expand
 $('bMenu').onclick=e=>{e.stopPropagation();const h=!$('mList').hidden; $('mList').hidden=h; $('bMenu').setAttribute('aria-expanded',String(!h));};
 document.addEventListener('click',e=>{ if(!e.target.closest('.menu')) closeMenu(); });
 $('mList').addEventListener('click',e=>{ if(e.target.closest('button')&&e.target.id!=='bNotif') setTimeout(closeMenu,0); });
-$('chRange').onclick=e=>{const b=e.target.closest('button[data-h]'); if(!b) return; rangeH=+b.dataset.h; [...$('chRange').querySelectorAll('[data-h]')].forEach(x=>x.classList.toggle('on',x===b)); if(D) renderMain();};
+$('chRange').onclick=e=>{const b=e.target.closest('button[data-h]'); if(!b) return; rangeH=+b.dataset.h; chFull=true; [...$('chRange').querySelectorAll('[data-h]')].forEach(x=>x.classList.toggle('on',x===b)); if(D) renderMain();};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{ if(D) render(); });
 
 $('stLegend').innerHTML=ST_ORDER.map(k=>`<span><i class="dot" style="background:${ST[k].c};border-radius:3px"></i>${ST[k].n}</span>`).join('');
