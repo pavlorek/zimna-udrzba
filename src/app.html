@@ -253,6 +253,7 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
 .fold .chev{transition:transform .2s;font-size:16px}
 .fold[open] .chev{transform:rotate(180deg)}
 .fold .fbody{padding:0 16px 16px}
+.nofold>summary{cursor:default}.nofold>summary:hover{color:var(--muted)}.nofold .chev{display:none}
 .foot{margin-top:18px;color:var(--muted);font-size:12px;text-align:center}
 </style>
 </head>
@@ -330,7 +331,7 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
     </div>
   </section>
 
-  <details class="card fold" id="fMap" open>
+  <details class="card fold nofold" id="fMap" open>
     <summary><span>Predpoveď zrážok a snehu · animácia (ALADIN)</span><span class="chev">▾</span></summary>
     <div class="fbody">
       <div class="radar" id="fmMap"></div>
@@ -354,7 +355,7 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
     <summary><span>Najbližších 48 h <span class="note" id="sumRange2" style="text-transform:none;letter-spacing:0;font-weight:500"></span></span><span class="chev">▾</span></summary>
     <div class="fbody" id="sumHostM"></div>
   </details>
-  <details class="card fold" id="fMain">
+  <details class="card fold nofold" id="fMain" open>
     <summary><span>Graf: teplota vzduchu, povrchu, rosný bod a zrážky</span><span class="chev">▾</span></summary>
     <div class="fbody">
       <div class="tabs" id="chRange" style="justify-content:flex-end;margin-bottom:6px"><button class="btn on" data-h="48">48 h</button><button class="btn" data-h="72">72 h</button></div>
@@ -441,12 +442,12 @@ const MODELS=[
 const DAYS=['Ne','Po','Ut','St','Št','Pi','So'];
 const DAYF=['nedeľa','pondelok','utorok','streda','štvrtok','piatok','sobota'];
 const CARDS_OLD=[['fVer','Presnosť modelov (meranie SHMÚ)'],['fSum','Najbližších 48 h (mobil)'],['fMain','Graf teplôt a zrážok'],['fNow','Nowcast po 15 minútach'],['fEns','Pravdepodobnosti z ensemblov'],['fPc','Pravdepodobnostný konsenzus']];
-const CARDS=[['cStatus','Stav teraz',1],['cAction','Najbližší zásah',1],['sum','Najbližších 48 h',1],['cTbl','Hodinová tabuľka'],['fZone','Plán zásahu podľa zón'],['cMatrix','Počasie po hodinách · porovnanie modelov'],['fMap','Animácia zrážok (ALADIN)'],['fMain','Graf teplôt a zrážok'],['fNow','Nowcast po 15 minútach'],['fEns','Pravdepodobnosti z ensemblov'],['fPc','Pravdepodobnostný konsenzus'],['fVer','Presnosť modelov (meranie SHMÚ)']];
-const CARD_DEF_OFF={fMain:1,fNow:1,fEns:1,fPc:1,fVer:1};
+const CARDS=[['cStatus','Stav teraz',1],['cAction','Najbližší zásah',1],['fMain','Graf teplôt a zrážok'],['cTbl','Hodinová tabuľka'],['cMatrix','Počasie po hodinách · porovnanie modelov'],['fMap','Animácia zrážok (ALADIN)'],['sum','Najbližších 48 h',1],['fZone','Plán zásahu podľa zón'],['fNow','Nowcast po 15 minútach'],['fEns','Pravdepodobnosti z ensemblov'],['fPc','Pravdepodobnostný konsenzus'],['fVer','Presnosť modelov (meranie SHMÚ)']];
+const CARD_DEF_OFF={sum:1,fZone:1,fNow:1,fEns:1,fPc:1,fVer:1};
 const DEF={plow:3,lead:1,mode:'balanced',hor:12,ref:15,snd:'1',theme:'auto',fmSpeed:2000,show:{},autoW:'0',nowDet:'0',vis:null,order:null,axis:'auto',ser:null};
 let S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem('zu_set')||'{}')); if(!localStorage.getItem('zu_v3')){S.lead=1; localStorage.setItem('zu_v3','1'); localStorage.setItem('zu_set',JSON.stringify(S));}}catch(e){}
-if(!S.vis){ S.vis={}; for(const [id] of CARDS) S.vis[id]=!CARD_DEF_OFF[id]; S.vis.sum=!matchMedia('(max-width: 700px)').matches; if(S.show) for(const k in S.show) if(S.show[k]) S.vis[k==='fSum'?'sum':k]=true; }
+if(!S.vis){ S.vis={}; for(const [id] of CARDS) S.vis[id]=!CARD_DEF_OFF[id]; S.vis.sum=false; if(S.show) for(const k in S.show) if(S.show[k]) S.vis[k==='fSum'?'sum':k]=true; }
 const $=id=>document.getElementById(id);
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const fmt=(v,d=1)=>v==null||isNaN(v)?'–':(Math.round(v*10**d)/10**d).toFixed(d).replace('.',',');
@@ -876,8 +877,6 @@ function renderAction(){
   let h='';
   h+=fact('Výjazd',ev.startN<=nowN?'ihneď':`${T(startK)} <small>· ${ev.lead} h pred nástupom</small>`);
   h+=fact('Nástup',`${T(keys[ev.on])} <small>· ${ev.kind.toLowerCase()}</small>`);
-  if(ev.plow>=0){ const pc=cons[ev.plow]; h+=fact('Pluhovať',`od ${T(keys[ev.plow])} <small>· ${/Nový sneh/.test(pc.tag)?'nový sneh ≥ '+S.plow+' cm':pc.tag.toLowerCase()}</small>`); }
-  h+=fact('Materiál',material(ev.tsMin));
   h+=fact('Koniec',`~ ${T(keys[ev.end])} <small>· trvanie ${durH} h</small>`);
   const tot=[]; if(ev.snow>=0.1) tot.push(`sneh ${fmt(ev.snow)} cm`); if(ev.rain>=0.1) tot.push(`dážď ${fmt(ev.rain)} mm`); tot.push(`povrch min. ${fmt(ev.tsMin)} °C`);
   h+=fact('Spolu',tot.map(x=>`<span style="white-space:nowrap">${x}</span>`).join(' · '));
@@ -1104,7 +1103,7 @@ function bgPlugin(levels){return {id:'bg',beforeDatasetsDraw(ch){const {ctx,char
 function baseOpts(){
   const grid=css('--line'), tc=css('--muted');
   return {responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},
-    layout:{padding:{top:axOn()?14:2,left:0,right:0}},
+    layout:{padding:{top:axOn()?20:2,left:0,right:0}},
     plugins:{legend:{labels:{color:tc,boxWidth:12,usePointStyle:true}},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+(c.parsed.y==null?'–':fmt(c.parsed.y,c.dataset.yAxisID==='y2'?1:1))+(c.dataset.yAxisID==='y2'?'':(c.chart.options.scales.y.title.text==='%'?' %':' °C'))}}},
     scales:{x:{ticks:{color:tc,maxRotation:0,autoSkip:true,autoSkipPadding:10,font:{size:10.5}},grid:{color:grid}},
       y:{position:'left',title:{display:false,text:'°C'},ticks:{display:axOn(),color:tc,padding:2,font:{size:10},maxTicksLimit:8},grid:{color:grid,drawTicks:false},border:{display:false},afterFit:narrow},
@@ -1115,7 +1114,7 @@ function axOn(){ const a=S.axis||'auto'; return a==='1'||(a==='auto'&&!MOB.match
 function narrow(sc){ sc.width=axOn()?Math.min(sc.width,30):0; }
 const unitPlugin={id:'units',afterDraw(ch){ if(!axOn()) return; const {ctx,chartArea:a,scales}=ch; ctx.save(); ctx.font='600 10.5px system-ui,sans-serif'; ctx.fillStyle=css('--muted'); ctx.textBaseline='bottom';
   for(const [id,al] of [['y','left'],['y2','right']]){ const s=scales[id]; if(!s||!s.options.display||s.options.ticks.display===false) continue; const t=s.options.title&&s.options.title.text; if(!t) continue;
-    ctx.textAlign=al; ctx.fillText(t,al==='left'?s.left:s.right,a.top-3); }
+    ctx.textAlign=al; ctx.fillText(t,al==='left'?s.left:s.right,a.top-9); }
   ctx.restore(); }};
 /* pinch-zoom (dva prsty) + posun, dvojité ťuknutie = späť; Ctrl+koliesko na PC */
 function zoomable(ch,hint){
@@ -1289,7 +1288,8 @@ $('bTest').onclick=()=>notify('❄ Test upozornenia','Takto bude vyzerať upozor
 $('bSave').onclick=()=>{ S.plow=+$('sPlow').value||3; S.lead=+$('sLead').value||0; S.mode=$('sMode').value; S.hor=+$('sHor').value||12; S.ref=Math.max(5,+$('sRef').value||15); S.snd=$('sSnd').value; S.theme=$('sTheme').value; S.fmSpeed=+$('sSpeed').value||2000; S.autoW=$('sAutoW').value; S.nowDet=$('sNowDet').value; S.axis=$('sAxis').value; S.ser={}; document.querySelectorAll('#sSer input').forEach(c=>S.ser[c.dataset.s]=c.checked);
   S.vis={}; S.order=[]; document.querySelectorAll('#sCards .crow').forEach(r=>{ S.order.push(r.dataset.c); S.vis[r.dataset.c]=r.querySelector('input').checked; }); applyCards();
   lsSet('zu_set',JSON.stringify(S)); $('dlg').close(); applyTheme(); if(D) render(); schedule(); };
-document.querySelectorAll('details.fold').forEach(d=>{ if(lsGet('zu_open_'+d.id)==='1') d.open=true;
+document.querySelectorAll('details.nofold').forEach(d=>{ d.open=true; d.querySelector('summary').addEventListener('click',e=>e.preventDefault()); });
+document.querySelectorAll('details.fold:not(.nofold)').forEach(d=>{ if(lsGet('zu_open_'+d.id)==='1') d.open=true;
   d.addEventListener('toggle',()=>{ lsSet('zu_open_'+d.id,d.open?'1':'0'); if(d.open) Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}}); }); });
 $('bCols').onclick=()=>{const w=$('tblWrap'); w.classList.toggle('full'); $('bCols').textContent=w.classList.contains('full')?'Zobraziť iba hlavné stĺpce':'Zobraziť všetky stĺpce';};
 
