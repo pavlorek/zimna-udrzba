@@ -83,11 +83,18 @@ header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--b
 .action .when{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;margin:4px 0}
 .action .what{font-weight:650;font-size:15px}
 .action .count{color:var(--muted);font-size:13px}
-.steps{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px}
-.steps li{display:flex;gap:8px;align-items:flex-start;font-size:13px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:7px 9px}
-.steps li .t{font-weight:700;font-variant-numeric:tabular-nums;min-width:96px}
-.steps li .t .dd{display:block;font-weight:500;font-size:11.5px;color:var(--muted)}
-.action .when .wd{font-size:17px;font-weight:650;color:var(--muted)}
+.action .ahead{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.action .ahead .when{margin:0}
+.abar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:12px 0 2px;background:var(--panel2);border:1px solid var(--line)}
+.abar i{flex:1;border-right:1px solid var(--panel)}
+.abar i.now{box-shadow:inset 2px 0 0 var(--text)}
+.abarl{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.afacts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0 0;font-size:13.5px}
+.afacts dt{color:var(--muted);font-size:12px;padding-top:1px}
+.afacts dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.afacts dd small{font-weight:500;color:var(--muted)}
+.anext{margin-top:10px;font-size:12.5px;color:var(--muted);display:grid;gap:4px}
+.anext b{color:var(--text);font-weight:600}
 .sum table{width:100%;border-collapse:collapse;font-size:13px}
 .sum td{padding:6px 0;border-bottom:1px dashed var(--line)}
 .sum td:last-child{text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
@@ -123,7 +130,13 @@ section{margin-top:14px}
 .hours .cell{background:none;height:auto;text-align:center;overflow:visible;white-space:nowrap}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
 .legend span{display:inline-flex;gap:6px;align-items:center}
-.chartbox{position:relative;height:320px}
+.chartbox{position:relative;height:320px;touch-action:pan-y}
+@media(max-width:700px){.chartbox{height:300px}#fMain .fbody,#fNow .fbody,#fEns .fbody{margin-left:-8px;margin-right:-8px}}
+.zhint{font-size:11px;color:var(--muted);text-align:right;min-height:14px}
+.ckey{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--muted);margin-top:6px}
+.ckey span{display:inline-flex;align-items:center;gap:5px}
+.ckey i{width:12px;height:3px;border-radius:2px;display:inline-block}
+.ckey i.b{height:9px;width:9px;border-radius:2px}
 .chartbox.sm{height:240px}
 .two{grid-template-columns:1fr 1fr}
 @media(max-width:980px){.two{grid-template-columns:1fr}}
@@ -240,6 +253,7 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
 .fold .chev{transition:transform .2s;font-size:16px}
 .fold[open] .chev{transform:rotate(180deg)}
 .fold .fbody{padding:0 16px 16px}
+.nofold>summary{cursor:default}.nofold>summary:hover{color:var(--muted)}.nofold .chev{display:none}
 .foot{margin-top:18px;color:var(--muted);font-size:12px;text-align:center}
 </style>
 </head>
@@ -276,10 +290,11 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
     </div>
     <div class="card action" id="cAction">
       <h2>Najbližší zásah</h2>
-      <div class="what" id="acWhat">–</div>
-      <div class="when" id="acWhen">–</div>
+      <div class="ahead"><div class="when" id="acWhen">–</div><div class="what" id="acWhat">–</div></div>
       <div class="count" id="acCount"></div>
-      <ul class="steps" id="acSteps"></ul>
+      <div id="acBar"></div>
+      <dl class="afacts" id="acSteps"></dl>
+      <div class="anext" id="acNext"></div>
     </div>
   <section class="card tblcard" id="cTbl">
     <h2>Hodinová tabuľka <span class="note">Úroveň = konsenzus všetkých modelov</span></h2>
@@ -316,7 +331,7 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
     </div>
   </section>
 
-  <details class="card fold" id="fMap" open>
+  <details class="card fold nofold" id="fMap" open>
     <summary><span>Predpoveď zrážok a snehu · animácia (ALADIN)</span><span class="chev">▾</span></summary>
     <div class="fbody">
       <div class="radar" id="fmMap"></div>
@@ -340,12 +355,14 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
     <summary><span>Najbližších 48 h <span class="note" id="sumRange2" style="text-transform:none;letter-spacing:0;font-weight:500"></span></span><span class="chev">▾</span></summary>
     <div class="fbody" id="sumHostM"></div>
   </details>
-  <details class="card fold" id="fMain">
+  <details class="card fold nofold" id="fMain" open>
     <summary><span>Graf: teplota vzduchu, povrchu, rosný bod a zrážky</span><span class="chev">▾</span></summary>
     <div class="fbody">
       <div class="tabs" id="chRange" style="justify-content:flex-end;margin-bottom:6px"><button class="btn on" data-h="48">48 h</button><button class="btn" data-h="72">72 h</button></div>
+      <div class="zhint" id="zhMain"></div>
       <div class="chartbox"><canvas id="chMain"></canvas></div>
-      <div class="legend"><span>Podfarbenie pozadia = úroveň rizika (konsenzus). Čiarkovaná línia = 0 °C.</span></div>
+      <div class="ckey" id="ckMain"></div>
+      <div class="legend"><span>Podfarbenie pozadia = úroveň rizika (konsenzus). Čiarkovaná línia = 0 °C. Zoom: dva prsty (roztiahnuť / stiahnuť), dvojité ťuknutie = späť. Série a hodnoty osí: Nastavenia.</span></div>
     </div>
   </details>
   <details class="card fold" id="fNow">
@@ -394,6 +411,8 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
   <label>Zvuk pri upozornení<select id="sSnd"><option value="1">Áno</option><option value="0">Nie</option></select></label>
   <label>Rýchlosť animácie mapy<select id="sSpeed"><option value="4000">veľmi pomaly (4 s/h)</option><option value="3000">pomaly (3 s/h)</option><option value="2000">stredne (2 s/h)</option><option value="1200">rýchlejšie (1,2 s/h)</option><option value="700">rýchlo (0,7 s/h)</option></select></label>
   <label>Podrobnosti na karte Stav teraz<select id="sNowDet"><option value="0">Skryť</option><option value="1">Zobraziť</option></select></label>
+  <label>Hodnoty na osiach grafov<select id="sAxis"><option value="auto">Auto (na mobile skryť)</option><option value="1">Zobraziť</option><option value="0">Skryť (graf na celú šírku)</option></select></label>
+  <div class="note" style="margin:10px 0 4px">Graf teplôt a zrážok – zobrazené série</div><div id="sSer" class="cordl"></div>
   <label>Doladiť váhy podľa presnosti<select id="sAutoW"><option value="0">Nie (pevné váhy)</option><option value="1">Áno (po 24 h meraní)</option></select></label>
   <div class="setcards"><div class="note" style="margin:10px 0 4px">Karty: zapnúť / vypnúť a poradie (↑ ↓)</div><div id="sCards"></div></div>
   <label>Téma<select id="sTheme"><option value="auto">Podľa systému</option><option value="light">Svetlá</option><option value="dark">Tmavá</option></select></label>
@@ -437,12 +456,12 @@ const MODELS=[
 const DAYS=['Ne','Po','Ut','St','Št','Pi','So'];
 const DAYF=['nedeľa','pondelok','utorok','streda','štvrtok','piatok','sobota'];
 const CARDS_OLD=[['fVer','Presnosť modelov (meranie SHMÚ)'],['fSum','Najbližších 48 h (mobil)'],['fMain','Graf teplôt a zrážok'],['fNow','Nowcast po 15 minútach'],['fEns','Pravdepodobnosti z ensemblov'],['fPc','Pravdepodobnostný konsenzus']];
-const CARDS=[['cStatus','Stav teraz',1],['cAction','Najbližší zásah',1],['sum','Najbližších 48 h',1],['cTbl','Hodinová tabuľka'],['fZone','Plán zásahu podľa zón'],['cMatrix','Počasie po hodinách · porovnanie modelov'],['fMap','Animácia zrážok (ALADIN)'],['fMain','Graf teplôt a zrážok'],['fNow','Nowcast po 15 minútach'],['fEns','Pravdepodobnosti z ensemblov'],['fPc','Pravdepodobnostný konsenzus'],['fVer','Presnosť modelov (meranie SHMÚ)']];
-const CARD_DEF_OFF={fMain:1,fNow:1,fEns:1,fPc:1,fVer:1};
-const DEF={plow:3,lead:1,mode:'balanced',hor:12,ref:15,snd:'1',theme:'auto',fmSpeed:2000,show:{},autoW:'0',nowDet:'0',vis:null,order:null};
+const CARDS=[['cStatus','Stav teraz',1],['cAction','Najbližší zásah',1],['fMain','Graf teplôt a zrážok'],['cTbl','Hodinová tabuľka'],['cMatrix','Počasie po hodinách · porovnanie modelov'],['fMap','Animácia zrážok (ALADIN)'],['sum','Najbližších 48 h',1],['fZone','Plán zásahu podľa zón'],['fNow','Nowcast po 15 minútach'],['fEns','Pravdepodobnosti z ensemblov'],['fPc','Pravdepodobnostný konsenzus'],['fVer','Presnosť modelov (meranie SHMÚ)']];
+const CARD_DEF_OFF={sum:1,fZone:1,fNow:1,fEns:1,fPc:1,fVer:1};
+const DEF={plow:3,lead:1,mode:'balanced',hor:12,ref:15,snd:'1',theme:'auto',fmSpeed:2000,show:{},autoW:'0',nowDet:'0',vis:null,order:null,axis:'auto',ser:null};
 let S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem('zu_set')||'{}')); if(!localStorage.getItem('zu_v3')){S.lead=1; localStorage.setItem('zu_v3','1'); localStorage.setItem('zu_set',JSON.stringify(S));}}catch(e){}
-if(!S.vis){ S.vis={}; for(const [id] of CARDS) S.vis[id]=!CARD_DEF_OFF[id]; S.vis.sum=!matchMedia('(max-width: 700px)').matches; if(S.show) for(const k in S.show) if(S.show[k]) S.vis[k==='fSum'?'sum':k]=true; }
+if(!S.vis){ S.vis={}; for(const [id] of CARDS) S.vis[id]=!CARD_DEF_OFF[id]; S.vis.sum=false; if(S.show) for(const k in S.show) if(S.show[k]) S.vis[k==='fSum'?'sum':k]=true; }
 const $=id=>document.getElementById(id);
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const fmt=(v,d=1)=>v==null||isNaN(v)?'–':(Math.round(v*10**d)/10**d).toFixed(d).replace('.',',');
@@ -845,38 +864,46 @@ function findEvent(from){
 function nkey(n){const d=new Date(n); return d.toISOString().slice(0,16)}
 function renderAction(){
   const {keys,i0,cons,nowK}=D.ctx; const ev=findEvent(); D.act=ev;
-  const st=$('acSteps'); st.innerHTML='';
+  const st=$('acSteps'), nx0=$('acNext'), bar=$('acBar'); st.innerHTML=''; nx0.innerHTML=''; bar.innerHTML='';
   $('cAction').style.background='';
+  const T=k=>whenLbl(k,nowK);
+  const fact=(l,v)=>`<dt>${l}</dt><dd>${v}</dd>`;
+  const drawBar=(to)=>{ const n=Math.max(12,Math.min(48,to-i0+3)); let h='<div class="abar">';
+    for(let i=i0;i<i0+n&&i<cons.length;i++){const L=cons[i]?cons[i].L:0; h+=`<i title="${T(keys[i])}${L?' · '+cons[i].tag:''}" style="background:${L?`var(${LVL[L].c})`:'transparent'};opacity:${L===1?.45:1}"></i>`}
+    const e=Math.min(cons.length-1,i0+n-1), m=i0+Math.round((e-i0)/2);
+    bar.innerHTML=h+`</div><div class="abarl"><span>teraz</span><span>${T(keys[m])}</span><span>${T(keys[e])}</span></div>`; };
   if(ev.none){
-    $('acWhat').innerHTML=lvlPill(0,'Bez potreby zásahu 48 h');
-    $('acWhen').textContent='—';
-    $('acCount').textContent=ev.watch>=0?`Zvýšená pozornosť od ${fullDay(keys[ev.watch])} ${hh(keys[ev.watch])}: ${cons[ev.watch].tag.toLowerCase()}.`:'Žiadne riziko podľa konsenzu modelov.';
-    if(ev.watch>=0) st.innerHTML=`<li><span class="t">${dt2(keys[ev.watch],nowK)}</span><span>Kontrola povrchov (námraza na mostíkoch, rampách, chodníkoch v tieni)</span></li>`;
+    $('acWhen').textContent='Bez zásahu';
+    $('acWhat').innerHTML=lvlPill(0,'48 h bez rizika');
+    $('acCount').textContent=ev.watch>=0?'Len zvýšená pozornosť – posyp podľa konsenzu modelov netreba.':'Žiadne riziko podľa konsenzu modelov.';
+    if(ev.watch>=0){ drawBar(ev.watch+6);
+      st.innerHTML=fact('Sledovať',`od ${T(keys[ev.watch])} <small>· ${cons[ev.watch].tag.toLowerCase()}</small>`)+fact('Čo urobiť','Kontrola povrchov – mostíky, rampy, chodníky v tieni'); }
     return;
   }
-  const startK=nkey(ev.startN);
-  const nowN=keyNum(nowK);
-  $('cAction').style.background=`linear-gradient(135deg,var(--l${cons[ev.on].L}bg),var(--panel) 65%)`;
-  $('acWhat').innerHTML=(ev.snowy?'Pripraviť posyp / techniku':'Preventívny posyp')+' '+lvlPill(cons[ev.on].L,ev.kind);
-  { const dd=Math.round((keyNum(startK.slice(0,10)+'T00:00')-keyNum(nowK.slice(0,10)+'T00:00'))/864e5);
-    $('acWhen').innerHTML=ev.startN<=nowN?'TERAZ':(dd<=1?`${dd===0?'dnes':'zajtra'} ${hh(startK)}`:`<div class="wd">${fullDay(startK)}</div>${hh(startK)}`); }
+  const startK=nkey(ev.startN), nowN=keyNum(nowK), c0=cons[ev.on];
+  $('cAction').style.background=`linear-gradient(135deg,var(--l${c0.L}bg),var(--panel) 65%)`;
+  $('acWhen').textContent=ev.startN<=nowN?'TERAZ':T(startK);
+  $('acWhat').innerHTML=lvlPill(c0.L,ev.kind);
   updCountdown();
-  const li=(t,s)=>`<li><span class="t">${t}</span><span>${s}</span></li>`;
+  drawBar(ev.end);
+  const durH=ev.end-ev.on+1;
   let h='';
-  h+=li(ev.startN<=nowN?'ihneď':dt2(startK,nowK),`${ev.snowy?'Výjazd, nakladanie materiálu':'Preventívny posyp komunikácií a chodníkov'} – ${material(ev.tsMin)}`);
-  h+=li(dt2(keys[ev.on],nowK),`Nástup: ${ev.kind.toLowerCase()}`);
-  if(ev.plow>=0) h+=li(dt2(keys[ev.plow],nowK),`${cons[ev.plow].tag}: ${cons[ev.plow].why[0]||''} → pluhovanie + posyp`);
-  h+=li('<span style="color:var(--muted);font-weight:600">KONIEC</span><br>'+dt2(keys[ev.end],nowK),`Predpokladaný koniec udalosti · spolu sneh ${fmt(ev.snow)} cm, dážď ${fmt(ev.rain)} mm, povrch min. ${fmt(ev.tsMin)} °C`);
-  let nx=findEvent(ev.end+1), guard=0;
-  while(!nx.none && guard++<4){ h+=`<li style="border-style:dashed"><span class="t">${dt2(keys[nx.on],nowK)}</span><span>Ďalšia udalosť: ${lvlPill(cons[nx.on].L,nx.kind)} do ${fullDay(keys[nx.end])} ${hh(keys[nx.end])}${nx.snow>=0.1?' · sneh '+fmt(nx.snow)+' cm':''}${nx.rain>=0.1?' · dážď '+fmt(nx.rain)+' mm':''}${nx.plow>=0?' · pluhovanie od '+hh(keys[nx.plow]):''}</span></li>`; nx=findEvent(nx.end+1); }
+  h+=fact('Výjazd',ev.startN<=nowN?'ihneď':`${T(startK)} <small>· ${ev.lead} h pred nástupom</small>`);
+  h+=fact('Nástup',`${T(keys[ev.on])} <small>· ${ev.kind.toLowerCase()}</small>`);
+  h+=fact('Koniec',`~ ${T(keys[ev.end])} <small>· trvanie ${durH} h</small>`);
+  const tot=[]; if(ev.snow>=0.1) tot.push(`sneh ${fmt(ev.snow)} cm`); if(ev.rain>=0.1) tot.push(`dážď ${fmt(ev.rain)} mm`); tot.push(`povrch min. ${fmt(ev.tsMin)} °C`);
+  h+=fact('Spolu',tot.map(x=>`<span style="white-space:nowrap">${x}</span>`).join(' · '));
   st.innerHTML=h;
+  let nx=findEvent(ev.end+1), guard=0, n='';
+  while(!nx.none && guard++<3){ n+=`<div>Potom <b>${T(keys[nx.on])} – ${hh(keys[nx.end])}</b> ${lvlPill(cons[nx.on].L,nx.kind)}${nx.snow>=0.1?' · sneh '+fmt(nx.snow)+' cm':''}${nx.rain>=0.1?' · dážď '+fmt(nx.rain)+' mm':''}${nx.plow>=0?' · pluhovať od '+hh(keys[nx.plow]):''}</div>`; nx=findEvent(nx.end+1); }
+  nx0.innerHTML=n;
 }
 function updCountdown(){
   const ev=D.act; if(!ev||ev.none){return}
   const nowN=keyNum(localKey(new Date())); const d=ev.startN-nowN;
-  if(d<=0){$('acCount').innerHTML='<b class="pulse" style="color:var(--l3)">Zásah je aktuálny</b>'; return}
+  if(d<=0){$('acCount').textContent=''; return}
   const h=Math.floor(d/36e5), m=Math.round((d%36e5)/6e4);
-  $('acCount').textContent=`o ${h} h ${m} min · s predstihom ${ev.lead} h pred nástupom`;
+  $('acCount').textContent=`Výjazd o ${h?h+' h ':''}${m} min`;
 }
 
 function renderSummary(){
@@ -1082,25 +1109,64 @@ document.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('.c
 
 /* charts */
 function bgPlugin(levels){return {id:'bg',beforeDatasetsDraw(ch){const {ctx,chartArea:a,scales:{x}}=ch; const n=levels.length; if(!n) return;
-  ctx.save(); for(let i=0;i<n;i++){const L=levels[i]; if(!L) continue; const x0=x.getPixelForValue(i-.5), x1=x.getPixelForValue(i+.5);
-    ctx.fillStyle=css(LVL[L].c); ctx.globalAlpha=L===1?.10:.16; ctx.fillRect(Math.max(x0,a.left),a.top,Math.min(x1,a.right)-Math.max(x0,a.left),a.bottom-a.top);}
+  ctx.save(); for(let i=0;i<n;i++){const L=levels[i]; if(!L) continue; const x0=Math.max(x.getPixelForValue(i-.5),a.left), x1=Math.min(x.getPixelForValue(i+.5),a.right); if(x1<=x0) continue;
+    ctx.fillStyle=css(LVL[L].c); ctx.globalAlpha=L===1?.10:.16; ctx.fillRect(x0,a.top,x1-x0,a.bottom-a.top);}
   ctx.globalAlpha=1; const y0=ch.scales.y.getPixelForValue(0); if(y0>a.top&&y0<a.bottom){ctx.strokeStyle=css('--muted');ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(a.left,y0);ctx.lineTo(a.right,y0);ctx.stroke();}
   ctx.restore();}}}
 function baseOpts(){
   const grid=css('--line'), tc=css('--muted');
   return {responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},
-    plugins:{legend:{labels:{color:tc,boxWidth:12,usePointStyle:true}},tooltip:{callbacks:{}}},
-    scales:{x:{ticks:{color:tc,maxRotation:0,autoSkip:true,autoSkipPadding:12},grid:{color:grid}},
-      y:{position:'left',title:{display:true,text:'°C',color:tc},ticks:{color:tc},grid:{color:grid}},
-      y2:{position:'right',min:0,suggestedMax:2,title:{display:true,text:'mm / cm',color:tc},ticks:{color:tc},grid:{display:false}}}};
+    layout:{padding:{top:axOn()?20:2,left:0,right:0}},
+    plugins:{legend:{labels:{color:tc,boxWidth:12,usePointStyle:true}},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+(c.parsed.y==null?'–':fmt(c.parsed.y,c.dataset.yAxisID==='y2'?1:1))+(c.dataset.yAxisID==='y2'?'':(c.chart.options.scales.y.title.text==='%'?' %':' °C'))}}},
+    scales:{x:{ticks:{color:tc,maxRotation:0,autoSkip:true,autoSkipPadding:10,font:{size:10.5}},grid:{color:grid}},
+      y:{position:'left',title:{display:false,text:'°C'},ticks:{display:axOn(),color:tc,padding:2,font:{size:10},maxTicksLimit:8},grid:{color:grid,drawTicks:false},border:{display:false},afterFit:narrow},
+      y2:{position:'right',min:0,suggestedMax:2,title:{display:false,text:'mm / cm'},ticks:{display:axOn(),color:tc,padding:2,font:{size:10},maxTicksLimit:8},grid:{display:false,drawTicks:false},border:{display:false},afterFit:narrow}}};
 }
-function mk(id,cfg){ if(charts[id]) charts[id].destroy(); charts[id]=new Chart($(id),cfg); }
+/* osi: úzke, jednotky nad osou; voliteľne skryté (Nastavenia) */
+function axOn(){ const a=S.axis||'auto'; return a==='1'||(a==='auto'&&!MOB.matches); }
+function narrow(sc){ sc.width=axOn()?Math.min(sc.width,30):0; }
+const unitPlugin={id:'units',afterDraw(ch){ if(!axOn()) return; const {ctx,chartArea:a,scales}=ch; ctx.save(); ctx.font='600 10.5px system-ui,sans-serif'; ctx.fillStyle=css('--muted'); ctx.textBaseline='bottom';
+  for(const [id,al] of [['y','left'],['y2','right']]){ const s=scales[id]; if(!s||!s.options.display||s.options.ticks.display===false) continue; const t=s.options.title&&s.options.title.text; if(!t) continue;
+    ctx.textAlign=al; ctx.fillText(t,al==='left'?s.left:s.right,a.top-9); }
+  ctx.restore(); }};
+/* pinch-zoom (dva prsty) + posun, dvojité ťuknutie = späť; Ctrl+koliesko na PC */
+function zoomable(ch,hint){
+  const cv=ch.canvas; if(cv._zoomOn) return; cv._zoomOn=1;
+  const N=()=>ch.data.labels.length, X=()=>ch.options.scales.x;
+  const cur=()=>{const x=X(); return [x.min==null?0:x.min, x.max==null?N()-1:x.max];};
+  const set=(a,b)=>{ const n=N(); let w=b-a; if(w<5){const m=(a+b)/2; a=m-2.5; b=m+2.5; w=5;} if(w>=n-1){a=0;b=n-1;}
+    if(a<0){b-=a;a=0} if(b>n-1){a-=b-(n-1);b=n-1} a=Math.max(0,Math.round(a)); b=Math.min(n-1,Math.round(b));
+    const full=a===0&&b===n-1; X().min=full?undefined:a; X().max=full?undefined:b; ch.update('none');
+    if(hint) hint.textContent=full?'':`Zoom ${b-a+1} h · dvojité ťuknutie = späť`; };
+  const idxAt=px=>{const s=ch.scales.x; return s.getValueForPixel(px);};
+  let p=null, lastTap=0;
+  const pts=e=>{const r=cv.getBoundingClientRect(); return [...e.touches].map(t=>t.clientX-r.left);};
+  cv.addEventListener('touchstart',e=>{ if(e.touches.length===2){ const [x1,x2]=pts(e); const [a,b]=cur(); p={d:Math.max(20,Math.abs(x2-x1)),c:idxAt((x1+x2)/2),a,b,cx:(x1+x2)/2}; e.preventDefault(); }
+    else if(e.touches.length===1){ const t=Date.now(); if(t-lastTap<300){ set(0,N()-1); e.preventDefault(); } lastTap=t; } },{passive:false});
+  cv.addEventListener('touchmove',e=>{ if(!p||e.touches.length!==2) return; e.preventDefault(); const [x1,x2]=pts(e); const d=Math.max(20,Math.abs(x2-x1)), cx=(x1+x2)/2;
+    const k=p.d/d; const s=ch.scales.x, ppu=(s.right-s.left)/Math.max(1,(p.b-p.a)); const shift=(cx-p.cx)/ppu*k;
+    set(p.c-(p.c-p.a)*k-shift, p.c+(p.b-p.c)*k-shift); },{passive:false});
+  cv.addEventListener('touchend',e=>{ if(e.touches.length<2) p=null; });
+  cv.addEventListener('wheel',e=>{ if(!e.ctrlKey) return; e.preventDefault(); const r=cv.getBoundingClientRect(); const c=idxAt(e.clientX-r.left); const [a,b]=cur(); const k=e.deltaY>0?1.2:1/1.2; set(c-(c-a)*k,c+(b-c)*k); },{passive:false});
+  cv.addEventListener('dblclick',()=>set(0,N()-1));
+}
+function mk(id,cfg){ const old=charts[id]; let keep=null; if(old){ const x=old.options.scales&&old.options.scales.x; if(x&&x.min!=null&&old.data.labels.length===cfg.data.labels.length) keep=[x.min,x.max]; old.destroy(); }
+  cfg.plugins=(cfg.plugins||[]).concat([unitPlugin]);
+  if(keep&&cfg.options.scales&&cfg.options.scales.x){ cfg.options.scales.x.min=keep[0]; cfg.options.scales.x.max=keep[1]; }
+  const cv=$(id); cv._zoomOn=0; const fresh=cv.cloneNode(); cv.replaceWith(fresh);
+  charts[id]=new Chart(fresh,cfg); zoomable(charts[id],$('zh'+id.slice(2))); }
+const SER=[['t2','Vzduch (hlavná predpoveď)','--t2'],['ts','Povrch (odhad)','--ts'],['td','Rosný bod','--td'],['om','Open-Meteo vzduch','--ald'],['yr','yr.no vzduch','--yr'],['rain','Dážď mm','--rain',1],['snow','Sneh cm','--snow',1]];
+const serOn=k=>!S.ser||S.ser[k]!==false;
 function renderMain(){
   const {keys,i0,cons,nowK}=D.ctx, b=D.series.prim, m=D.series.met, a=D.series.best_match; const end=Math.min(keys.length,i0+rangeH);
   const idx=[]; for(let i=i0;i<end;i++) idx.push(i);
   const lab=idx.map(i=>{const k=keys[i]; return +k.slice(11,13)===0?[hh(k),dow(k)+' '+(+k.slice(8,10))+'.']:hh(k)});
   const o=baseOpts();
   o.plugins.tooltip.callbacks.title=it=>whenLbl(keys[idx[it[0].dataIndex]],nowK)+' · '+(cons[idx[it[0].dataIndex]]?cons[idx[it[0].dataIndex]].tag:'');
+  o.plugins.legend.display=false;
+  o.scales.y2.display=serOn('rain')||serOn('snow');
+  const SK=['t2','ts','td','om','yr','rain','snow'];
+  $('ckMain').innerHTML=SER.filter(x=>serOn(x[0])).map(x=>`<span><i class="${x[3]?'b':''}" style="background:${css(x[2])}"></i>${x[0]==='t2'&&b[i0]&&b[i0].src==='aladin'?'ALADIN vzduch':x[1]}</span>`).join('');
   mk('chMain',{data:{labels:lab,datasets:[
     {type:'line',label:(b[i0]&&b[i0].src==='aladin'?'ALADIN ':'')+'vzduch',data:idx.map(i=>b[i].t2),borderColor:css('--t2'),backgroundColor:css('--t2'),borderWidth:2,pointRadius:0,tension:.3,yAxisID:'y'},
     {type:'line',label:'Povrch (odhad)',data:idx.map(i=>b[i].ts),borderColor:css('--ts'),backgroundColor:css('--ts'),borderWidth:2.5,pointRadius:0,tension:.3,yAxisID:'y'},
@@ -1109,7 +1175,7 @@ function renderMain(){
     {type:'line',label:'yr.no vzduch',data:idx.map(i=>m&&m[i]&&!m[i].missing?m[i].t2:null),borderColor:css('--yr'),backgroundColor:css('--yr'),borderWidth:1.2,pointRadius:0,tension:.3,yAxisID:'y',hidden:false},
     {type:'bar',label:'Dážď mm',data:idx.map(i=>b[i].rain),backgroundColor:css('--rain'),yAxisID:'y2',stack:'p',barPercentage:1,categoryPercentage:.9},
     {type:'bar',label:'Sneh cm',data:idx.map(i=>b[i].snow),backgroundColor:css('--snow'),yAxisID:'y2',stack:'p',barPercentage:1,categoryPercentage:.9},
-  ]},options:o,plugins:[bgPlugin(idx.map(i=>cons[i]?cons[i].L:0))]});
+  ].filter((d,j)=>serOn(SK[j]))},options:o,plugins:[bgPlugin(idx.map(i=>cons[i]?cons[i].L:0))]});
 }
 function renderNowcast(){
   const M=D.om.minutely_15; if(!M) return; const nowK=D.ctx.nowK;
@@ -1217,7 +1283,8 @@ $('bCopy').onclick=()=>{ if(!D) return; const {keys,i0,cons,nowK}=D.ctx, ev=D.ac
   navigator.clipboard.writeText(t).then(()=>{$('bCopy').textContent='✓ Skopírované'; setTimeout(()=>$('bCopy').textContent='📋 Prehľad pre zmenu',2000)},()=>prompt('Skopírujte:',t)); };
 
 /* settings */
-$('bSet').onclick=()=>{ $('sPlow').value=S.plow; $('sLead').value=S.lead; $('sMode').value=S.mode; $('sHor').value=S.hor; $('sRef').value=S.ref; $('sSnd').value=S.snd; $('sTheme').value=S.theme; $('sSpeed').value=String(S.fmSpeed||2000); $('sAutoW').value=S.autoW||'0'; $('sNowDet').value=S.nowDet||'0';
+$('bSet').onclick=()=>{ $('sPlow').value=S.plow; $('sLead').value=S.lead; $('sMode').value=S.mode; $('sHor').value=S.hor; $('sRef').value=S.ref; $('sSnd').value=S.snd; $('sTheme').value=S.theme; $('sSpeed').value=String(S.fmSpeed||2000); $('sAutoW').value=S.autoW||'0'; $('sNowDet').value=S.nowDet||'0'; $('sAxis').value=S.axis||'auto';
+  $('sSer').innerHTML=SER.map(x=>`<label class="chk crow"><input type="checkbox" data-s="${x[0]}"${serOn(x[0])?' checked':''}> <i style="display:inline-block;width:12px;height:${x[3]?9:3}px;border-radius:2px;background:${css(x[2])}"></i> ${x[1]}</label>`).join('');
   $('sCards').innerHTML='<div class="cordl">'+cardOrder().map(id=>{ const n=CARDS.find(c=>c[0]===id)[1]; return `<div class="crow" data-c="${id}"><label class="chk"><input type="checkbox"${S.vis[id]?' checked':''}> ${n}</label><button type="button" data-m="-1" aria-label="Posunúť vyššie">↑</button><button type="button" data-m="1" aria-label="Posunúť nižšie">↓</button></div>`; }).join('')+'</div>'; $('dlg').showModal(); };
 $('sCards').addEventListener('click',e=>{ const b=e.target.closest('button[data-m]'); if(!b) return; const r=b.closest('.crow'), m=+b.dataset.m;
   if(m<0&&r.previousElementSibling) r.parentNode.insertBefore(r,r.previousElementSibling); else if(m>0&&r.nextElementSibling) r.parentNode.insertBefore(r.nextElementSibling,r); });
@@ -1231,10 +1298,11 @@ function applyCards(){ const o=cardOrder(), small=new Set(CARDS.filter(c=>c[2]).
   for(const id of vis){ if(small.has(id)) g.push(id); else flush(); } flush(); }
 applyCards();
 $('bTest').onclick=()=>notify('❄ Test upozornenia','Takto bude vyzerať upozornenie pri zhoršení situácie.');
-$('bSave').onclick=()=>{ S.plow=+$('sPlow').value||3; S.lead=+$('sLead').value||0; S.mode=$('sMode').value; S.hor=+$('sHor').value||12; S.ref=Math.max(5,+$('sRef').value||15); S.snd=$('sSnd').value; S.theme=$('sTheme').value; S.fmSpeed=+$('sSpeed').value||2000; S.autoW=$('sAutoW').value; S.nowDet=$('sNowDet').value;
+$('bSave').onclick=()=>{ S.plow=+$('sPlow').value||3; S.lead=+$('sLead').value||0; S.mode=$('sMode').value; S.hor=+$('sHor').value||12; S.ref=Math.max(5,+$('sRef').value||15); S.snd=$('sSnd').value; S.theme=$('sTheme').value; S.fmSpeed=+$('sSpeed').value||2000; S.autoW=$('sAutoW').value; S.nowDet=$('sNowDet').value; S.axis=$('sAxis').value; S.ser={}; document.querySelectorAll('#sSer input').forEach(c=>S.ser[c.dataset.s]=c.checked);
   S.vis={}; S.order=[]; document.querySelectorAll('#sCards .crow').forEach(r=>{ S.order.push(r.dataset.c); S.vis[r.dataset.c]=r.querySelector('input').checked; }); applyCards();
   lsSet('zu_set',JSON.stringify(S)); $('dlg').close(); applyTheme(); if(D) render(); schedule(); };
-document.querySelectorAll('details.fold').forEach(d=>{ if(lsGet('zu_open_'+d.id)==='1') d.open=true;
+document.querySelectorAll('details.nofold').forEach(d=>{ d.open=true; d.querySelector('summary').addEventListener('click',e=>e.preventDefault()); });
+document.querySelectorAll('details.fold:not(.nofold)').forEach(d=>{ if(lsGet('zu_open_'+d.id)==='1') d.open=true;
   d.addEventListener('toggle',()=>{ lsSet('zu_open_'+d.id,d.open?'1':'0'); if(d.open) Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}}); }); });
 $('bCols').onclick=()=>{const w=$('tblWrap'); w.classList.toggle('full'); $('bCols').textContent=w.classList.contains('full')?'Zobraziť iba hlavné stĺpce':'Zobraziť všetky stĺpce';};
 
