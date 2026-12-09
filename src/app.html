@@ -429,7 +429,6 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
   <div class="note" style="margin:10px 0 4px">Graf teplôt a zrážok – zobrazené série</div><div id="sSer" class="cordl"></div>
   <label>Doladiť váhy podľa presnosti<select id="sAutoW"><option value="0">Nie (pevné váhy)</option><option value="1">Áno (po 24 h meraní)</option></select></label>
   <div class="setcards"><div class="note" style="margin:10px 0 4px">Karty: zapnúť / vypnúť a poradie (↑ ↓)</div><div id="sCards"></div></div>
-  <label>Téma<select id="sTheme"><option value="auto">Podľa systému</option><option value="light">Svetlá</option><option value="dark">Tmavá</option></select></label>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
     <button class="btn" id="bTest">Test upozornenia</button>
     <button class="btn" id="bCancel">Zavrieť</button>
@@ -458,7 +457,7 @@ const DAYF=['nedeľa','pondelok','utorok','streda','štvrtok','piatok','sobota']
 const CARDS_OLD=[['fVer','Presnosť modelov (meranie SHMÚ)'],['fSum','Najbližších 48 h (mobil)'],['fMain','Graf teplôt a zrážok'],['fNow','Nowcast po 15 minútach'],['fEns','Pravdepodobnosti z ensemblov'],['fPc','Pravdepodobnostný konsenzus']];
 const CARDS=[['cStatus','Stav teraz',1],['cAction','Najbližší zásah',1],['fMain','Graf teplôt a zrážok'],['cTbl','Hodinová tabuľka'],['cMatrix','Počasie po hodinách · porovnanie modelov'],['fMap','Animácia zrážok (ALADIN)'],['sum','Najbližších 48 h',1],['fZone','Plán zásahu podľa zón'],['fNow','Nowcast po 15 minútach'],['fEns','Pravdepodobnosti z ensemblov'],['fPc','Pravdepodobnostný konsenzus'],['fVer','Presnosť modelov (meranie SHMÚ)']];
 const CARD_DEF_OFF={sum:1,fZone:1,fNow:1,fEns:1,fPc:1,fVer:1};
-const DEF={plow:3,lead:1,mode:'balanced',hor:12,ref:15,snd:'1',theme:'auto',fmSpeed:2000,show:{},autoW:'0',nowDet:'0',vis:null,order:null,axis:'auto',ser:null,fx:'1',op:64,br:60};
+const DEF={plow:3,lead:1,mode:'balanced',hor:12,ref:15,snd:'1',theme:'auto',fmSpeed:2000,show:{},autoW:'0',nowDet:'0',vis:null,order:null,axis:'auto',ser:null,fx:'1',op:10,br:0};
 let S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem('zu_set')||'{}')); if(!localStorage.getItem('zu_v3')){S.lead=1; localStorage.setItem('zu_v3','1'); localStorage.setItem('zu_set',JSON.stringify(S));}}catch(e){}
 if(!S.vis){ S.vis={}; for(const [id] of CARDS) S.vis[id]=!CARD_DEF_OFF[id]; S.vis.sum=false; if(S.show) for(const k in S.show) if(S.show[k]) S.vis[k==='fSum'?'sum':k]=true; }
@@ -467,7 +466,8 @@ const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim
 const fmt=(v,d=1)=>v==null||isNaN(v)?'–':(Math.round(v*10**d)/10**d).toFixed(d).replace('.',',');
 const lsGet=(k)=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-function applyTheme(){ if(S.theme==='auto')document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme',S.theme);}
+/* téma sa riadi oblohou (výška Slnka): deň = svetlá, súmrak a noc = tmavá */
+function applyTheme(){ const dark=sunAlt(new Date())<0; const t=dark?'dark':'light'; const el=document.documentElement, ch=el.getAttribute('data-theme')!==t; el.setAttribute('data-theme',t); return ch; }
 applyTheme();
 
 /* ---------- time helpers (all keys = local Bratislava "YYYY-MM-DDTHH:MM") ---------- */
@@ -1305,6 +1305,8 @@ function fxUpdate(){
   FX.cv.style.display=''; const sc=fxScene(); const changed=!FX.scene||FX.scene.key!==sc.key; FX.scene=sc;
   if(changed||!FX.w) fxResize(); if(!FX.raf) FX.raf=requestAnimationFrame(fxFrame); }
 fxUpdate();
+setInterval(()=>{ if(applyTheme()&&D) render(); },5*60e3);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&applyTheme()&&D) render(); });
 
 let audioCtx=null;
 function beep(n=3){ if(S.snd!=='1') return; try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)(); for(let i=0;i<n;i++){const o=audioCtx.createOscillator(),g=audioCtx.createGain(); o.frequency.value=i%2?660:880; o.connect(g); g.connect(audioCtx.destination); const t=audioCtx.currentTime+i*.28; g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.25,t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+.24); o.start(t); o.stop(t+.25);} }catch(e){} }
@@ -1362,7 +1364,7 @@ $('bCopy').onclick=()=>{ if(!D) return; const {keys,i0,cons,nowK}=D.ctx, ev=D.ac
   navigator.clipboard.writeText(t).then(()=>{$('bCopy').textContent='✓ Skopírované'; setTimeout(()=>$('bCopy').textContent='📋 Prehľad pre zmenu',2000)},()=>prompt('Skopírujte:',t)); };
 
 /* settings */
-$('bSet').onclick=()=>{ $('sPlow').value=S.plow; $('sLead').value=S.lead; $('sMode').value=S.mode; $('sHor').value=S.hor; $('sRef').value=S.ref; $('sSnd').value=S.snd; $('sTheme').value=S.theme; $('sSpeed').value=String(S.fmSpeed||2000); $('sAutoW').value=S.autoW||'0'; $('sNowDet').value=S.nowDet||'0'; $('sAxis').value=S.axis==='0'?'0':'1'; $('sFx').value=S.fx==='0'?'0':'1'; $('sOp').value=S.op||64; $('sOpV').textContent=(S.op||64)+' %'; $('sOp').dataset.prev=S.op||64; const br=S.br??60; $('sBr').value=br; $('sBrV').textContent=br+' %'; $('sBr').dataset.prev=br;
+$('bSet').onclick=()=>{ $('sPlow').value=S.plow; $('sLead').value=S.lead; $('sMode').value=S.mode; $('sHor').value=S.hor; $('sRef').value=S.ref; $('sSnd').value=S.snd; $('sSpeed').value=String(S.fmSpeed||2000); $('sAutoW').value=S.autoW||'0'; $('sNowDet').value=S.nowDet||'0'; $('sAxis').value=S.axis==='0'?'0':'1'; $('sFx').value=S.fx==='0'?'0':'1'; $('sOp').value=S.op||64; $('sOpV').textContent=(S.op||64)+' %'; $('sOp').dataset.prev=S.op||64; const br=S.br??60; $('sBr').value=br; $('sBrV').textContent=br+' %'; $('sBr').dataset.prev=br;
   $('sSer').innerHTML=SER.map(x=>`<label class="chk crow"><input type="checkbox" data-s="${x[0]}"${serOn(x[0])?' checked':''}> <i style="display:inline-block;width:12px;height:${x[3]?9:3}px;border-radius:2px;background:${css(x[2])}"></i> ${x[1]}</label>`).join('');
   $('sCards').innerHTML='<div class="cordl">'+cardOrder().map(id=>{ const n=CARDS.find(c=>c[0]===id)[1]; return `<div class="crow" data-c="${id}"><label class="chk"><input type="checkbox"${S.vis[id]?' checked':''}> ${n}</label><button type="button" data-m="-1" aria-label="Posunúť vyššie">↑</button><button type="button" data-m="1" aria-label="Posunúť nižšie">↓</button></div>`; }).join('')+'</div>'; $('dlg').showModal(); };
 $('sCards').addEventListener('click',e=>{ const b=e.target.closest('button[data-m]'); if(!b) return; const r=b.closest('.crow'), m=+b.dataset.m;
@@ -1386,7 +1388,7 @@ function applyCards(){ const o=cardOrder(), small=new Set(CARDS.filter(c=>c[2]).
   for(const id of vis){ if(small.has(id)) g.push(id); else flush(); } flush(); }
 applyCards();
 $('bTest').onclick=()=>notify('❄ Test upozornenia','Takto bude vyzerať upozornenie pri zhoršení situácie.');
-$('bSave').onclick=()=>{ S.plow=+$('sPlow').value||3; S.lead=+$('sLead').value||0; S.mode=$('sMode').value; S.hor=+$('sHor').value||12; S.ref=Math.max(5,+$('sRef').value||15); S.snd=$('sSnd').value; S.theme=$('sTheme').value; S.fmSpeed=+$('sSpeed').value||2000; S.autoW=$('sAutoW').value; S.nowDet=$('sNowDet').value; S.axis=$('sAxis').value; S.fx=$('sFx').value; S.op=+$('sOp').value||64; S.br=+$('sBr').value; S.ser={}; document.querySelectorAll('#sSer input').forEach(c=>S.ser[c.dataset.s]=c.checked);
+$('bSave').onclick=()=>{ S.plow=+$('sPlow').value||3; S.lead=+$('sLead').value||0; S.mode=$('sMode').value; S.hor=+$('sHor').value||12; S.ref=Math.max(5,+$('sRef').value||15); S.snd=$('sSnd').value; S.fmSpeed=+$('sSpeed').value||2000; S.autoW=$('sAutoW').value; S.nowDet=$('sNowDet').value; S.axis=$('sAxis').value; S.fx=$('sFx').value; S.op=+$('sOp').value||64; S.br=+$('sBr').value; S.ser={}; document.querySelectorAll('#sSer input').forEach(c=>S.ser[c.dataset.s]=c.checked);
   S.vis={}; S.order=[]; document.querySelectorAll('#sCards .crow').forEach(r=>{ S.order.push(r.dataset.c); S.vis[r.dataset.c]=r.querySelector('input').checked; }); applyCards();
   lsSet('zu_set',JSON.stringify(S)); $('dlg').close(); applyTheme(); if(D) render(); else fxUpdate(); schedule(); };
 document.querySelectorAll('details.nofold').forEach(d=>{ d.open=true; d.querySelector('summary').addEventListener('click',e=>e.preventDefault()); });
