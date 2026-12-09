@@ -253,6 +253,9 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
 .fold .chev{transition:transform .2s;font-size:16px}
 .fold[open] .chev{transform:rotate(180deg)}
 .fold .fbody{padding:0 16px 16px}
+.legh{display:none!important}
+.lbtn{padding:3px 9px;font-size:11.5px;text-transform:none;letter-spacing:0;font-weight:500;margin-left:auto;flex:none}
+.lwrap{display:inline-flex;align-items:center;gap:10px;margin-left:auto}
 .nofold>summary{cursor:default}.nofold>summary:hover{color:var(--muted)}.nofold .chev{display:none}
 .foot{margin-top:18px;color:var(--muted);font-size:12px;text-align:center}
 </style>
@@ -1112,10 +1115,17 @@ function baseOpts(){
 function axOn(){ return S.axis!=='0'; }
 function tipOn(){ return lsGet('zu_tip')==='1'; }
 function updTipBtn(){ const b=$('bTip'); if(b) b.classList.toggle('on',tipOn()); }
-function legOn(){ return lsGet('zu_leg')==='1'; }
-function updLeg(){ $('bLeg').classList.toggle('on',legOn()); document.querySelectorAll('#fMain .legx').forEach(e=>e.style.display=legOn()?'':'none'); }
-$('bLeg').onclick=()=>{ lsSet('zu_leg',legOn()?'0':'1'); updLeg(); };
-updLeg();
+/* Legenda: popisy a legendy kariet predvolene skryté, tlačidlo na každej karte */
+const LEGX={fMain:'#fMain .legx',cTbl:'#tblNote, #cTbl>h2>.note',cMatrix:'#cMatrix>.legend, #cMatrix>h2>.note',fMap:'#fMap .fmleg, #fmNote',fZone:'#fZone .fbody>.note',fNow:'#fNow .fbody>.note',fEns:'#ensNote',fPc:'#pcNote',fVer:'#verNote'};
+const legOn=id=>lsGet('zu_leg_'+id)==='1';
+function updLeg(id){ const on=legOn(id); document.querySelectorAll(LEGX[id]).forEach(e=>e.classList.toggle('legh',!on)); const b=document.querySelector(`.lbtn[data-leg="${id}"]`); if(b) b.classList.toggle('on',on); }
+for(const id in LEGX){ const card=$(id); if(!card) continue; let b=id==='fMain'?$('bLeg'):null;
+  if(!b){ b=document.createElement('button'); b.className='btn lbtn'; b.type='button'; b.textContent='Legenda';
+    const sm=card.querySelector(':scope>summary'), h=card.querySelector(':scope>h2');
+    if(sm){ const ch=sm.querySelector('.chev'); const w=document.createElement('span'); w.className='lwrap'; w.appendChild(b); if(ch) w.appendChild(ch); sm.appendChild(w); }
+    else if(h){ h.appendChild(b); } }
+  b.dataset.leg=id; b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); lsSet('zu_leg_'+id,legOn(id)?'0':'1'); updLeg(id); };
+  updLeg(id); }
 $('bTip').onclick=()=>{ lsSet('zu_tip',tipOn()?'0':'1'); updTipBtn(); if(D){ renderMain(); renderNowcast(); renderEns(); } };
 updTipBtn();
 function narrow(sc){ sc.width=axOn()?Math.min(sc.width,30):0; }
