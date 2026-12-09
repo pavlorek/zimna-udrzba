@@ -19,7 +19,7 @@ const DAYF=['nedeľa','pondelok','utorok','streda','štvrtok','piatok','sobota']
 const CARDS_OLD=[['fVer','Presnosť modelov (meranie SHMÚ)'],['fSum','Najbližších 48 h (mobil)'],['fMain','Graf teplôt a zrážok'],['fNow','Nowcast po 15 minútach'],['fEns','Pravdepodobnosti z ensemblov'],['fPc','Pravdepodobnostný konsenzus']];
 const CARDS=[['cStatus','Stav teraz',1],['cAction','Najbližší zásah',1],['fMain','Graf teplôt a zrážok'],['cTbl','Hodinová tabuľka'],['cMatrix','Počasie po hodinách · porovnanie modelov'],['fMap','Animácia zrážok (ALADIN)'],['sum','Najbližších 48 h',1],['fZone','Plán zásahu podľa zón'],['fNow','Nowcast po 15 minútach'],['fEns','Pravdepodobnosti z ensemblov'],['fPc','Pravdepodobnostný konsenzus'],['fVer','Presnosť modelov (meranie SHMÚ)']];
 const CARD_DEF_OFF={sum:1,fZone:1,fNow:1,fEns:1,fPc:1,fVer:1};
-const DEF={plow:3,lead:1,mode:'balanced',hor:12,ref:15,snd:'1',theme:'auto',fmSpeed:2000,show:{},autoW:'0',nowDet:'0',vis:null,order:null,axis:'auto',ser:null,fx:'1',op:64};
+const DEF={plow:3,lead:1,mode:'balanced',hor:12,ref:15,snd:'1',theme:'auto',fmSpeed:2000,show:{},autoW:'0',nowDet:'0',vis:null,order:null,axis:'auto',ser:null,fx:'1',op:64,br:60};
 let S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem('zu_set')||'{}')); if(!localStorage.getItem('zu_v3')){S.lead=1; localStorage.setItem('zu_v3','1'); localStorage.setItem('zu_set',JSON.stringify(S));}}catch(e){}
 if(!S.vis){ S.vis={}; for(const [id] of CARDS) S.vis[id]=!CARD_DEF_OFF[id]; S.vis.sum=false; if(S.show) for(const k in S.show) if(S.show[k]) S.vis[k==='fSum'?'sum':k]=true; }
