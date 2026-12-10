@@ -858,8 +858,9 @@ async function loadNetatmo(){ if(!/^https?:$/.test(location.protocol)) return; c
     naTimer=setTimeout(loadNetatmo, ok?5*60e3:Math.min(5*60e3,30e3*2**naFail++)); } }
 let NAERR='';
 async function loadMetar(){ if(!/^https?:$/.test(location.protocol)) return;
-  try{ const r=await fetch('/api/metar',{cache:'no-store'}); if(!r.ok) return; const j=await r.json(); if(!j.ok||!j.raw) return; if(D){ D.mt=j; try{fxUpdate()}catch(e){} } }catch(e){} }
+  try{ const r=await fetch('/api/metar',{cache:'no-store'}); if(!r.ok) return; const j=await r.json(); if(!j.ok||!j.raw) return; if(D){ D.mt=j; try{fxUpdate()}catch(e){} if(D.ctx&&!(D.na&&D.na.n)) try{renderNow()}catch(e){} } }catch(e){} }
 /* skutočné počasie z METAR (letisko Žilina): oblačnosť, hmla, zrážky */
+function metarT(raw){ const m=/\s(M?\d{2})\/(M?\d{2})?\s/.exec(' '+raw+' '); if(!m) return null; const v=x=>x?(x[0]==='M'?-1:1)*+x.replace('M',''):null; return {t:v(m[1]),td:v(m[2])}; }
 function metarSky(raw){
   const tk=raw.trim().split(/\s+/); let cov=-1, pr=null, fog=false, inten=.6;
   for(let i=2;i<tk.length;i++){ const t=tk[i]; if(/^(TEMPO|BECMG|NOSIG|RMK)$/.test(t)) break; if(/^(RE|VC)/.test(t)) continue;
@@ -928,8 +929,9 @@ function renderNow(){
   $('kSd').innerHTML=fmt(cur.snow||0)+'<small> cm</small>';
   $('cStatus').classList.toggle('nodet',S.nowDet!=='1');
   { const dk=nowK.slice(0,10); let mx=-99,mn=99; for(const x of b){ if(x.k.slice(0,10)===dk&&x.t2!=null){ mx=Math.max(mx,x.t2); mn=Math.min(mn,x.t2); } }
-    $('hT').textContent=(t2==null?'–':fmt(t2))+'°'; $('hTx').textContent='';
-    $('hSub').innerHTML=`Povrch ${fmt(cur.ts)} °C · rosný bod ${fmt(td)} °C${rhN!=null?' · vlhkosť '+rhN+' %':''}<br>Sneh túto hodinu ${fmt(D.ctx.pc&&D.ctx.pc[i0]?D.ctx.pc[i0].cm:(cur.snow||0))} cm${mx>-99?` · ↑${fmt(Math.max(mx,t2??mx))}° / ↓${fmt(Math.min(mn,t2??mn))}°`:''}<br>${fullDay(nowK)}, ${hh(nowK)}<br><span class="hsrc">${NA?`Vzduch: Netatmo, priemer ${NA.n} z ${(NA.stations||[]).length||NA.found||NA.n} staníc (${(NA.stations||[]).filter(o=>o.t!=null).map(o=>fmt(o.t)+' °C'+(o.used?'':' – vyradená')+(o.age!=null?' · pred '+o.age+' min':'')).join(', ')})`:`Vzduch: model ${cur.src==='aladin'?'SHMÚ ALADIN':'Open-Meteo'} – Netatmo nedostupné${NAERR?' ('+NAERR+')':''}`}</span>`;
+    const MTt=!NA&&D.mt&&Date.now()-D.mt.time<90*60e3?metarT(D.mt.raw):null; if(MTt&&MTt.t!=null){ t2=MTt.t; if(MTt.td!=null) td=MTt.td; }
+    $('hT').textContent=(t2==null?'–':(MTt&&MTt.t!=null?String(t2).replace('-','−'):fmt(t2)))+'°'; $('hTx').textContent='';
+    $('hSub').innerHTML=`Povrch ${fmt(cur.ts)} °C · rosný bod ${fmt(td)} °C${rhN!=null?' · vlhkosť '+rhN+' %':''}<br>Sneh túto hodinu ${fmt(D.ctx.pc&&D.ctx.pc[i0]?D.ctx.pc[i0].cm:(cur.snow||0))} cm${mx>-99?` · ↑${fmt(Math.max(mx,t2??mx))}° / ↓${fmt(Math.min(mn,t2??mn))}°`:''}<br>${fullDay(nowK)}, ${hh(nowK)}<br><span class="hsrc">${NA?`Vzduch: Netatmo${NA.stale?' (posledné meranie, Netatmo dočasne nedostupné)':''}, priemer ${NA.n} z ${(NA.stations||[]).length||NA.found||NA.n} staníc (${(NA.stations||[]).filter(o=>o.t!=null).map(o=>fmt(o.t)+' °C'+(o.used?'':' – vyradená')+(o.age!=null?' · pred '+o.age+' min':'')).join(', ')})`:(MTt&&MTt.t!=null?`Vzduch: letisko Žilina (METAR ${hh(localKey(new Date(D.mt.time)))}, celé stupne)`:`Vzduch: model ${cur.src==='aladin'?'SHMÚ ALADIN':'Open-Meteo'}`)+` – Netatmo dočasne nedostupné${NAERR?' ('+NAERR+')':''}`}</span>`;
     $('hDet').innerHTML=S.nowDet==='1'?$('stWhy').innerHTML:''; }
   document.title=(c.L>=2?'⚠ ':'')+LVL[c.L].s+' · Zimná údržba';
 }
