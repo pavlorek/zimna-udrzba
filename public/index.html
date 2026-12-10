@@ -848,10 +848,14 @@ async function loadAladin(){
   }catch(e){ if(!D.series.aladin){aldState='fail'; if(D.ctx){renderNow();renderTable();}} setAldNote(location.protocol==='file:'?'SHMÚ ALADIN je dostupný iba vo webovej verzii (Netlify).':(D.ald?`SHMÚ ALADIN: beh ${D.ald.run} (novší sa nepodarilo stiahnuť, skúsim znova)`:'SHMÚ ALADIN sa nepodarilo načítať, skúsim pri ďalšej obnove.')); }
   finally{ aldBusy=false; }
 }
-async function loadNetatmo(){ if(!/^https?:$/.test(location.protocol)) return;
+let naTimer=null, naFail=0;
+async function loadNetatmo(){ if(!/^https?:$/.test(location.protocol)) return; clearTimeout(naTimer); let ok=false;
   try{ const r=await fetch('/api/netatmo',{cache:'no-store'}); if(!r.ok){ NAERR='server '+r.status; return; } const j=await r.json();
     if(!j.configured){ NAERR='chýbajú prihlasovacie údaje v Netlify'; return; } if(j.error){ NAERR=j.error; return; } if(!j.n){ NAERR=j.found?`${j.found} stanice bez čerstvých údajov`:'stanice sa nenašli'; return; }
-    NAERR=''; if(D){ D.na=j; if(D.ctx) render(); } }catch(e){ NAERR=String(e.message||e); } finally{ if(D&&D.ctx) try{renderNow()}catch(e){} } }
+    NAERR=''; ok=true; naFail=0; if(D){ D.na=j; if(D.ctx) render(); } }catch(e){ NAERR=String(e.message||e); }
+  finally{ if(D&&D.ctx) try{renderNow()}catch(e){}
+    // úspech: obnov o 5 min; chyba: skús znova o 30 s, 1, 2, 4… min (max 5 min)
+    naTimer=setTimeout(loadNetatmo, ok?5*60e3:Math.min(5*60e3,30e3*2**naFail++)); } }
 let NAERR='';
 async function loadMetar(){ if(!/^https?:$/.test(location.protocol)) return;
   try{ const r=await fetch('/api/metar',{cache:'no-store'}); if(!r.ok) return; const j=await r.json(); if(!j.ok||!j.raw) return; if(D){ D.mt=j; try{fxUpdate()}catch(e){} } }catch(e){} }
@@ -874,7 +878,7 @@ function schedule(){clearTimeout(timer); nextAt=Date.now()+S.ref*60e3; timer=set
 setInterval(()=>{ if(!D) return; const m=Math.max(0,Math.round((nextAt-Date.now())/60e3));
   $('upd').textContent='Aktualizované '+D.fetched.toLocaleTimeString('sk-SK',{hour:'2-digit',minute:'2-digit'}); $('upd').title=`ďalšia obnova o ${m} min`;
   if(D.act) updCountdown(); },20e3);
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden && D && Date.now()-D.fetched>10*60e3) refresh(); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden||!D) return; if(Date.now()-D.fetched>10*60e3) refresh(); else if(!D.na||Date.now()-D.na.fetched>5*60e3) loadNetatmo(); });
 
 /* ---------- render ---------- */
 function render(){
