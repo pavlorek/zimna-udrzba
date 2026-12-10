@@ -55,7 +55,7 @@ export default async () => {
     if (ser._cor) log.korekcia = ser._cor;
     const keys = ser.best_match.map(x => x.k);
     const nowK = localKey(new Date()); let i0 = keys.indexOf(hourKey(nowK)); if (i0 < 0) i0 = 0;
-    const risks = {}; for (const M of MODELS) if (ser[M.k] && !M.hide) risks[M.k] = riskSeries(ser[M.k]);
+    const risks = {}; for (const M of MODELS) if (ser[M.k] && !M.hide) risks[M.k] = riskSeries(ser[M.k], i0);
     log.models = Object.keys(risks);
     const cons = keys.map((_, i) => consensus(risks, i));
     let mx = 0, first = -1;
