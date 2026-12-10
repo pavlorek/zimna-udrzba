@@ -824,7 +824,7 @@ async function refresh(){
     if(!r.om) throw new Error('Open-Meteo nedostupné: '+r.errs.join('; '));
     const prevAld=D&&D.ald, prevNa=D&&D.na; D=r; D.ald=prevAld; D.na=prevNa; D.series=buildSeries(r.om,r.met,D.ald); D.fetched=new Date();
     render();
-    loadAladin(); loadNetatmo();
+    loadAladin(); loadNetatmo(); loadMetar();
     $('err').style.display=r.errs.length?'block':'none';
     if(r.errs.length) $('err').textContent='Niektoré zdroje sa nepodarilo načítať: '+r.errs.join(' · ')+'. Zobrazujem dostupné údaje.';
   }catch(e){
@@ -846,6 +846,22 @@ async function loadAladin(){
 }
 async function loadNetatmo(){ if(!/^https?:$/.test(location.protocol)) return;
   try{ const r=await fetch('/api/netatmo',{cache:'no-store'}); if(!r.ok) return; const j=await r.json(); if(!j.configured||j.error||!j.n) return; if(D){ D.na=j; if(D.ctx) render(); } }catch(e){} }
+async function loadMetar(){ if(!/^https?:$/.test(location.protocol)) return;
+  try{ const r=await fetch('/api/metar',{cache:'no-store'}); if(!r.ok) return; const j=await r.json(); if(!j.ok||!j.raw) return; if(D){ D.mt=j; try{fxUpdate()}catch(e){} } }catch(e){} }
+/* skutočné počasie z METAR (letisko Žilina): oblačnosť, hmla, zrážky */
+function metarSky(raw){
+  const tk=raw.trim().split(/\s+/); let cov=-1, pr=null, fog=false, inten=.6;
+  for(let i=2;i<tk.length;i++){ const t=tk[i]; if(/^(TEMPO|BECMG|NOSIG|RMK)$/.test(t)) break; if(/^(RE|VC)/.test(t)) continue;
+    if(/^(CAVOK|NSC|SKC|CLR|NCD)$/.test(t)) cov=Math.max(cov,0);
+    const c=t.match(/^(FEW|SCT|BKN|OVC)\d{3}/); if(c) cov=Math.max(cov,{FEW:1,SCT:2,BKN:3,OVC:4}[c[1]]);
+    if(/^VV\d{3}/.test(t)) fog=true;
+    if(/^(MI|BC|PR|FZ)?FG$/.test(t)||t==='BR') fog=true;
+    const w=t.match(/^([-+]?)(SH|TS|FZ|BL|DR)?((?:DZ|RA|SN|SG|PL|GR|GS|IC|UP)+)$/);
+    if(w&&!/^(BL|DR)$/.test(w[2]||'')){ pr=/SN|SG|PL|GS|IC/.test(w[3])?'snow':'rain'; inten=w[1]==='-'?.35:w[1]==='+'?1:.6; } }
+  if(pr) return {type:pr,inten};
+  if(fog) return {type:'fog',inten:.5};
+  if(cov<0) return null;
+  return {type:cov>=3?'cloudy':cov===2?'partly':'clear',inten:.5}; }
 function setAldNote(t){ const el=$('aldNote'); if(el) el.textContent=t; }
 function schedule(){clearTimeout(timer); nextAt=Date.now()+S.ref*60e3; timer=setTimeout(refresh,S.ref*60e3);}
 setInterval(()=>{ if(!D) return; const m=Math.max(0,Math.round((nextAt-Date.now())/60e3));
@@ -1336,7 +1352,9 @@ function fxScene(){
   else if(fog||c===45||c===48) type='fog';
   else if(c===3||(cc!=null&&cc>=75)) type='cloudy';
   else if(c===2||(cc!=null&&cc>=35)) type='partly';
-  const inten=type==='snow'?Math.min(1,0.25+sn/1.2):type==='rain'?Math.min(1,0.25+rn/3):0.5;
+  let inten=type==='snow'?Math.min(1,0.25+sn/1.2):type==='rain'?Math.min(1,0.25+rn/3):0.5;
+  const MT=D&&D.mt&&Date.now()-D.mt.time<100*60e3?metarSky(D.mt.raw):null; // pozorovanie má prednosť pred modelmi
+  if(MT){ type=MT.type; inten=MT.inten; }
   return {type,night,dusk,inten,key:type+night+dusk+Math.round(inten*4)}; }
 function fxSky(s){ // [hore, stred, dole] – plné farby oblohy ako v aplikácii Počasie (One UI)
   const P={clear:[['#6cb0f2','#3f93e0','#3388e2'],['#101a3c','#05285d','#06266b']],
