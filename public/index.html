@@ -913,7 +913,8 @@ function findEvent(from){
   if(on<0){ let w=-1; for(let i=i0;i<Math.min(cons.length,i0+48);i++) if(cons[i]&&cons[i].L===1){w=i;break}
     return {none:true,watch:w}; }
   if(from!==i0){ /* subsequent events: no watch logic */ }
-  const P=D.ctx.pc||[], act=i=>(cons[i]&&cons[i].L>=2)||(P[i]&&((P[i].cm||0)>=0.05||(P[i].rr||0)>=0.05));
+  const P=D.ctx.pc||[], wet=i=>!!(P[i]&&((P[i].cm||0)>=0.05||(P[i].rr||0)>=0.05));
+  const act=wet(on)?wet:(i=>cons[i]&&cons[i].L>=2); // vlna so zrážkami končí s posledným zrážkovým hodinou konsenzu
   let end=on, gap=0; for(let i=on+1;i<cons.length;i++){ if(act(i)){end=i;gap=0} else if(++gap>=2) break; }
   let plow=-1; for(let i=on;i<=end;i++) if(cons[i].L===3){plow=i;break}
   let tsMin=99,snow=0,rain=0; const tags={};
@@ -958,7 +959,7 @@ function renderAction(){
   h+=fact('Spolu',tot.map(x=>`<span style="white-space:nowrap">${x}</span>`).join(' · '));
   st.innerHTML=h;
   let nx=findEvent(ev.end+1), guard=0, n='';
-  while(!nx.none && guard++<3){ n+=`<div>Potom <b>${T(keys[nx.on])} – ${hh(keys[nx.end])}</b> ${/námraz/i.test(nx.kind)?'':'· <b>'+nx.kind+'</b>'}${nx.snow>=0.1?' · sneh '+fmt(nx.snow)+' cm':''}${nx.rain>=0.1?' · dážď '+fmt(nx.rain)+' mm':''}${nx.plow>=0?' · pluhovať od '+hh(keys[nx.plow]):''}</div>`; nx=findEvent(nx.end+1); }
+  while(!nx.none && guard++<3){ n+=`<div>Potom <b>${T(keys[nx.on])} – ${hh(keys[nx.end])}</b> ${/námraz/i.test(nx.kind)?'':'· <b>'+nx.kind+'</b>'}${nx.snow>=0.1?' · sneh '+fmt(nx.snow)+' cm':''}${nx.rain>=0.1?' · dážď '+fmt(nx.rain)+' mm':''}</div>`; nx=findEvent(nx.end+1); }
   nx0.innerHTML=n;
 }
 function updCountdown(){
@@ -1323,12 +1324,16 @@ function fxScene(){
   const NA=D&&D.na&&D.na.n>0&&Date.now()-D.na.fetched<90*60e3?D.na:null;
   if(NA&&NA.rain1h!=null){ // reálne meranie má prednosť
     const wet=NA.rain1h>=0.1, cold=NA.t!=null&&NA.t<=0.5; sn=wet&&cold?Math.max(0.1,NA.rain1h):0; rn=wet&&!cold?NA.rain1h:0; }
+  let fog=false;
+  if(NA&&NA.t!=null){ // bez zrážkomeru: padajúce zrážky len pri výraznom konsenze (≥ 0,3 mm/h, ≥ 70 % modelov)
+    const strong=q&&q.pA>=.7&&(q.mm||0)>=0.3, measured=NA.rain1h!=null&&NA.rain1h>=0.1;
+    if(!measured&&!strong){ sn=0; rn=0; if(NA.rh>=93||(NA.td!=null&&NA.t-NA.td<=1.5)) fog=true; } }
   if(sn<0.03&&rn<0.05&&((c>=51&&c<=86)||c>=95)) c=3; // podľa merania/konsenzu nezráža → len zamračené
   const alt=sunAlt(new Date()), night=alt<-4, dusk=alt>=-4&&alt<6;
   let type='clear';
   if(sn>=0.03||[71,73,75,77,85,86].includes(c)) type='snow';
   else if(rn>=0.05||(c>=51&&c<=67)||(c>=80&&c<=82)) type='rain';
-  else if(c===45||c===48) type='fog';
+  else if(fog||c===45||c===48) type='fog';
   else if(c===3||(cc!=null&&cc>=75)) type='cloudy';
   else if(c===2||(cc!=null&&cc>=35)) type='partly';
   const inten=type==='snow'?Math.min(1,0.25+sn/1.2):type==='rain'?Math.min(1,0.25+rn/3):0.5;
@@ -1368,6 +1373,7 @@ function fxFrame(t){
   const cl=s.night?'200,210,230':'255,255,255';
   for(const q of FX.clouds){ q.x+=q.v*k; if(q.x-q.r*1.6>W) q.x=-q.r*1.8;
     for(const u of q.puffs){ const x=q.x+u.dx, y=q.y+u.dy, rg=c.createRadialGradient(x,y,0,x,y,u.r); rg.addColorStop(0,`rgba(${cl},${q.a})`); rg.addColorStop(.55,`rgba(${cl},${q.a*.75})`); rg.addColorStop(1,`rgba(${cl},0)`); c.fillStyle=rg; c.fillRect(x-u.r,y-u.r,u.r*2,u.r*2); } }
+  if(s.type==='fog'){ const hz=c.createLinearGradient(0,H*.15,0,H); hz.addColorStop(0,'rgba(225,230,236,0)'); hz.addColorStop(1,`rgba(225,230,236,${s.night?.12:.32})`); c.fillStyle=hz; c.fillRect(0,0,W,H); }
   if(s.type==='snow'){ c.fillStyle='rgba(255,255,255,.85)'; for(const p of FX.parts){ p.y+=p.vy*k; p.ph+=.02*k; p.x+=Math.sin(p.ph)*p.sw*.6*k; if(p.y>H+5){ Object.assign(p,fxPart(false)); } c.beginPath(); c.arc(p.x,p.y,p.r,0,6.283); c.fill(); } }
   else if(s.type==='rain'){ c.strokeStyle=s.night?'rgba(170,190,220,.45)':'rgba(230,240,255,.55)'; c.lineWidth=1.1; c.beginPath();
     for(const p of FX.parts){ p.y+=p.vy*k; p.x+=p.vy*.18*k; if(p.y>H+20){ Object.assign(p,fxPart(false)); } c.moveTo(p.x,p.y); c.lineTo(p.x-p.l*.18,p.y-p.l); } c.stroke(); }
