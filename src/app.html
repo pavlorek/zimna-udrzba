@@ -42,11 +42,34 @@
 *{box-sizing:border-box}
 :root{--cardbg:var(--panel)}
 #fxBg{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none}
-body.fx{background:transparent;--cardop:64%;--cardbg:color-mix(in srgb,var(--panel) var(--cardop),transparent)}
-body.fx .kpi,body.fx .tablewrap{background:color-mix(in srgb,var(--panel2) 72%,transparent)}
-body.fx .card{backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);border-color:color-mix(in srgb,var(--line) var(--brop,60%),transparent);box-shadow:0 4px 18px rgba(0,0,0,calc(.12 * var(--brk,1)))}
-body.fx header.top{background:color-mix(in srgb,var(--panel) 70%,transparent);border-bottom-color:transparent}
-body.fx .foot,body.fx footer{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+/* štýl ako aplikácia Počasie (One UI): obloha cez celú obrazovku, biele písmo, matné zaoblené karty bez rámika */
+body.fx{background:transparent;--cardop:10%;--text:#fff;--muted:rgba(255,255,255,.74);--line:rgba(255,255,255,.16);
+  --cardbg:color-mix(in srgb,#0c1d38 var(--cardop),rgba(255,255,255,.13));--panel2:rgba(255,255,255,.07);--shadow:none;--accent:#9bd4ff;--accent2:#c4e6ff}
+body.fx .card{border-radius:26px;backdrop-filter:blur(22px) saturate(1.25);-webkit-backdrop-filter:blur(22px) saturate(1.25);
+  border-color:rgba(255,255,255,calc(var(--brk,0) * .35));box-shadow:0 2px 14px rgba(0,0,0,calc(.10 + .08 * var(--brk,0)));text-shadow:0 1px 2px rgba(0,0,0,.18)}
+body.fx .card h2,body.fx .fold>summary{text-transform:none;letter-spacing:0;font-size:14.5px;font-weight:600;color:rgba(255,255,255,.9)}
+body.fx .fold>summary{padding:16px 18px}
+body.fx .fold .fbody{padding:0 18px 18px}
+body.fx .fold>summary:focus-visible{border-radius:26px}
+body.fx .kpi{background:rgba(255,255,255,.08);border-color:transparent;border-radius:16px}
+body.fx .tablewrap{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.12);border-radius:16px}
+body.fx .vhead{background:transparent;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+body.fx .btn{background:rgba(255,255,255,.14);border-color:transparent;color:#fff;border-radius:999px}
+body.fx .btn:hover{background:rgba(255,255,255,.24)}
+body.fx .btn.on{background:#fff;color:#0b3a66}
+body.fx .card .btn{text-shadow:none}
+body.fx .abar{border-color:transparent;background:rgba(255,255,255,.1)}
+body.fx .abar i{border-right-color:rgba(255,255,255,.15)}
+body.fx .crow{border-color:rgba(255,255,255,.14)}
+body.fx dialog,body.fx .mlist{--text:#e2e8f0;--muted:#8a9bb4;--line:#1f2a3d;--accent:#38bdf8;background:#111a2b;color:#e2e8f0;border-radius:22px}
+body.fx dialog .btn,body.fx .mlist .btn{background:#1a2538;color:#e2e8f0}
+body.fx dialog .btn.on{background:#38bdf8;color:#04121f}
+body.fx header.top{background:transparent;border-bottom-color:transparent;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);text-shadow:0 1px 2px rgba(0,0,0,.2)}
+body.fx .neg{color:#a5e4ff} body.fx .pos{color:#ffb4a8}
+body.fx .L0,body.fx .L1,body.fx .L2,body.fx .L3,body.fx .status .lvl{background:rgba(255,255,255,.18);text-shadow:none}
+body.fx .L0{color:#b6f7c8} body.fx .L1{color:#ffe9a0} body.fx .L2{color:#ffd0a6} body.fx .L3{color:#ffc4c4}
+body.fx .err{background:rgba(185,28,28,.55);color:#fff;border-radius:18px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+body.fx .foot,body.fx footer{color:rgba(255,255,255,.8);text-shadow:0 1px 2px rgba(0,0,0,.4)}
 html,body{margin:0}
 body{background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:var(--accent)}
@@ -466,8 +489,8 @@ const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim
 const fmt=(v,d=1)=>v==null||isNaN(v)?'–':(Math.round(v*10**d)/10**d).toFixed(d).replace('.',',');
 const lsGet=(k)=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-/* téma sa riadi oblohou (výška Slnka): deň = svetlá, súmrak a noc = tmavá */
-function applyTheme(){ const dark=sunAlt(new Date())<0; const t=dark?'dark':'light'; const el=document.documentElement, ch=el.getAttribute('data-theme')!==t; el.setAttribute('data-theme',t); return ch; }
+/* téma sa riadi oblohou (výška Slnka): deň = svetlá, súmrak a noc = tmavá; s animovaným pozadím vždy biele písmo na oblohe (ako Počasie One UI) */
+function applyTheme(){ const dark=S.fx!=='0'||sunAlt(new Date())<0; const t=dark?'dark':'light'; const el=document.documentElement, ch=el.getAttribute('data-theme')!==t; el.setAttribute('data-theme',t); return ch; }
 applyTheme();
 
 /* ---------- time helpers (all keys = local Bratislava "YYYY-MM-DDTHH:MM") ---------- */
@@ -1265,18 +1288,23 @@ function fxScene(){
   else if(c===2||(cc!=null&&cc>=35)) type='partly';
   const inten=type==='snow'?Math.min(1,0.25+sn/1.2):type==='rain'?Math.min(1,0.25+rn/3):0.5;
   return {type,night,dusk,inten,key:type+night+dusk+Math.round(inten*4)}; }
-function fxSky(s){
-  const P={clear:[['#3a8fd9','#8cc7f2'],['#0b1530','#1d2e57']],partly:[['#4f8fcc','#a9cfee'],['#0e1830','#25334f']],cloudy:[['#7d8ea3','#c3ccd6'],['#141b28','#2a3342']],
-    fog:[['#a7b0ba','#dfe3e7'],['#1a2029','#363d47']],rain:[['#55657a','#9aa7b6'],['#10161f','#26303d']],snow:[['#8e9db0','#dbe3ec'],['#151c29','#2f3a4c']]};
-  let [a,b]=P[s.type][s.night?1:0]; if(s.dusk&&!s.night){ a='#5b6f9a'; b=s.type==='clear'||s.type==='partly'?'#f2b38a':'#b8a6a6'; }
-  return [a,b]; }
+function fxSky(s){ // [hore, stred, dole]
+  const P={clear:[['#1565d8','#3b8be6','#7cbcf3'],['#060d2b','#0f1f4f','#243a78']],
+    partly:[['#2a6cc6','#4d8fd8','#8dbbe6'],['#0a1230','#17264f','#2d3d68']],
+    cloudy:[['#4f6580','#6c8099','#98a8ba'],['#121926','#1f2a3b','#344257']],
+    fog:[['#6d7c8e','#8996a5','#aeb8c3'],['#171d27','#252d39','#3b4452']],
+    rain:[['#33475f','#4a5f78','#71849a'],['#0c121c','#18212e','#2a3646']],
+    snow:[['#4f6b8f','#7088a8','#a3b6cc'],['#111a2a','#1f2b40','#36465f']]};
+  let c=P[s.type][s.night?1:0];
+  if(s.dusk&&!s.night) c=s.type==='clear'||s.type==='partly'?['#2b3f7a','#7a6a9c','#f0a47e']:['#34405e','#6b6680','#b39190'];
+  return c; }
 function fxResize(){ const c=FX.cv; FX.dpr=Math.min(2,devicePixelRatio||1); FX.w=innerWidth; FX.h=innerHeight;
   c.width=Math.round(FX.w*FX.dpr); c.height=Math.round(FX.h*FX.dpr); FX.ctx.setTransform(FX.dpr,0,0,FX.dpr,0,0); fxBuild(true); }
 function fxBuild(keep){
   const s=FX.scene; if(!s) return; const W=FX.w,H=FX.h, mob=W<700, R=Math.random;
-  const [a,b]=fxSky(s); const g=FX.ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,a); g.addColorStop(1,b); FX.bg=g;
+  const [a,m,b]=fxSky(s); const g=FX.ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,a); g.addColorStop(.5,m); g.addColorStop(1,b); FX.bg=g; document.documentElement.style.background=a; const tc=document.querySelector('meta[name=theme-color]'); if(tc) tc.content=a;
   const nc={clear:0,partly:4,cloudy:8,fog:5,rain:8,snow:7}[s.type]*(mob?.7:1);
-  if(!keep||FX.clouds.length!==Math.round(nc)) FX.clouds=Array.from({length:Math.round(nc)},()=>({x:R()*W*1.4-W*.2,y:R()*H*(s.type==='fog'?1:.55),r:(mob?120:200)*(0.7+R()*.8),v:(0.04+R()*.08)*(s.type==='fog'?2:1),a:(s.night?0.10:0.22)+R()*.15}));
+  if(!keep||FX.clouds.length!==Math.round(nc)) FX.clouds=Array.from({length:Math.round(nc)},()=>{ const r=(mob?95:160)*(0.7+R()*.8); return {x:R()*W*1.4-W*.2,y:R()*H*(s.type==='fog'?1:.5)+(s.type==='fog'?0:H*.03),r,v:(0.04+R()*.08)*(s.type==='fog'?2:1),a:(s.night?0.09:0.2)+R()*.13,puffs:Array.from({length:4},(_,i)=>({dx:(i-1.5)*r*.55+(R()-.5)*r*.2,dy:(R()-.5)*r*.25-(i===1||i===2?r*.22:0),r:r*(0.5+R()*.3)}))}; });
   FX.stars=s.night&&(s.type==='clear'||s.type==='partly')?Array.from({length:mob?60:120},()=>({x:R()*W,y:R()*H*.6,r:R()*1.2+.3,p:R()*6.28})):[];
   const np=s.type==='snow'?Math.round((mob?70:150)*s.inten):s.type==='rain'?Math.round((mob?80:170)*s.inten):0;
   FX.parts=Array.from({length:np},()=>fxPart(true)); }
@@ -1287,12 +1315,14 @@ function fxFrame(t){
   FX.raf=0; if(!fxOn()||document.hidden) return;
   const dt=Math.min(50,t-(FX.last||t)); if(t-FX.last<30){ FX.raf=requestAnimationFrame(fxFrame); return; } FX.last=t; const k=dt/16.7;
   const c=FX.ctx, W=FX.w, H=FX.h, s=FX.scene; c.fillStyle=FX.bg; c.fillRect(0,0,W,H);
-  if(s.type==='clear'&&!s.night){ const gx=W*.82, gy=H*.12, rg=c.createRadialGradient(gx,gy,0,gx,gy,Math.max(W,H)*.45); rg.addColorStop(0,'rgba(255,244,214,.55)'); rg.addColorStop(.25,'rgba(255,236,190,.18)'); rg.addColorStop(1,'rgba(255,236,190,0)'); c.fillStyle=rg; c.fillRect(0,0,W,H); }
+  if((s.type==='clear'||s.type==='partly')&&s.night){ const mx=W*.8, my=H*.11, mr=Math.min(W,H)*.045, hg=c.createRadialGradient(mx,my,mr,mx,my,mr*6); hg.addColorStop(0,'rgba(200,215,255,.22)'); hg.addColorStop(1,'rgba(200,215,255,0)'); c.fillStyle=hg; c.fillRect(0,0,W,H*.5); c.fillStyle='rgba(240,244,255,.92)'; c.beginPath(); c.arc(mx,my,mr,0,6.283); c.fill(); c.fillStyle='rgba(205,214,235,.35)'; c.beginPath(); c.arc(mx-mr*.3,my-mr*.15,mr*.22,0,6.283); c.arc(mx+mr*.25,my+mr*.3,mr*.15,0,6.283); c.fill(); }
+  if((s.type==='clear'||s.type==='partly')&&!s.night){ const gx=W*.82, gy=H*.12; c.fillStyle='rgba(255,250,230,.9)'; c.beginPath(); c.arc(gx,gy,Math.min(W,H)*.05,0,6.283); c.fill(); }
+  if((s.type==='clear'||s.type==='partly')&&!s.night){ const gx=W*.82, gy=H*.12, rg=c.createRadialGradient(gx,gy,0,gx,gy,Math.max(W,H)*.45); rg.addColorStop(0,'rgba(255,244,214,.55)'); rg.addColorStop(.25,'rgba(255,236,190,.18)'); rg.addColorStop(1,'rgba(255,236,190,0)'); c.fillStyle=rg; c.fillRect(0,0,W,H); }
   for(const st of FX.stars){ st.p+=.03*k; c.globalAlpha=.35+.35*Math.sin(st.p); c.fillStyle='#fff'; c.beginPath(); c.arc(st.x,st.y,st.r,0,6.283); c.fill(); }
   c.globalAlpha=1;
   const cl=s.night?'200,210,230':'255,255,255';
-  for(const q of FX.clouds){ q.x+=q.v*k; if(q.x-q.r>W) q.x=-q.r*1.5; const rg=c.createRadialGradient(q.x,q.y,0,q.x,q.y,q.r); rg.addColorStop(0,`rgba(${cl},${q.a})`); rg.addColorStop(1,`rgba(${cl},0)`); c.fillStyle=rg;
-    c.fillRect(q.x-q.r,q.y-q.r,q.r*2,q.r*2); }
+  for(const q of FX.clouds){ q.x+=q.v*k; if(q.x-q.r*1.6>W) q.x=-q.r*1.8;
+    for(const u of q.puffs){ const x=q.x+u.dx, y=q.y+u.dy, rg=c.createRadialGradient(x,y,0,x,y,u.r); rg.addColorStop(0,`rgba(${cl},${q.a})`); rg.addColorStop(.55,`rgba(${cl},${q.a*.75})`); rg.addColorStop(1,`rgba(${cl},0)`); c.fillStyle=rg; c.fillRect(x-u.r,y-u.r,u.r*2,u.r*2); } }
   if(s.type==='snow'){ c.fillStyle='rgba(255,255,255,.85)'; for(const p of FX.parts){ p.y+=p.vy*k; p.ph+=.02*k; p.x+=Math.sin(p.ph)*p.sw*.6*k; if(p.y>H+5){ Object.assign(p,fxPart(false)); } c.beginPath(); c.arc(p.x,p.y,p.r,0,6.283); c.fill(); } }
   else if(s.type==='rain'){ c.strokeStyle=s.night?'rgba(170,190,220,.45)':'rgba(230,240,255,.55)'; c.lineWidth=1.1; c.beginPath();
     for(const p of FX.parts){ p.y+=p.vy*k; p.x+=p.vy*.18*k; if(p.y>H+20){ Object.assign(p,fxPart(false)); } c.moveTo(p.x,p.y); c.lineTo(p.x-p.l*.18,p.y-p.l); } c.stroke(); }

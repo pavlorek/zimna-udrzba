@@ -28,8 +28,8 @@ const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim
 const fmt=(v,d=1)=>v==null||isNaN(v)?'–':(Math.round(v*10**d)/10**d).toFixed(d).replace('.',',');
 const lsGet=(k)=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-/* téma sa riadi oblohou (výška Slnka): deň = svetlá, súmrak a noc = tmavá */
-function applyTheme(){ const dark=sunAlt(new Date())<0; const t=dark?'dark':'light'; const el=document.documentElement, ch=el.getAttribute('data-theme')!==t; el.setAttribute('data-theme',t); return ch; }
+/* téma sa riadi oblohou (výška Slnka): deň = svetlá, súmrak a noc = tmavá; s animovaným pozadím vždy biele písmo na oblohe (ako Počasie One UI) */
+function applyTheme(){ const dark=S.fx!=='0'||sunAlt(new Date())<0; const t=dark?'dark':'light'; const el=document.documentElement, ch=el.getAttribute('data-theme')!==t; el.setAttribute('data-theme',t); return ch; }
 
 /* ---------- time helpers (all keys = local Bratislava "YYYY-MM-DDTHH:MM") ---------- */
 const dtf=new Intl.DateTimeFormat('sv-SE',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
