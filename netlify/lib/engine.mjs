@@ -229,7 +229,7 @@ const ST={
   snH:{n:'Intenzívne sneženie',s:'Intenzívne sneh.',c:'#6b21a8',t:'#ffffff'},
   fz:{n:'Mrznúci dážď / poľadovica',s:'Poľadovica',c:'#dc2626',t:'#ffffff'}};
 const ST_ORDER=['ok','fr','po','raL','ra','raH','ho','rf','snL','sn','snH','sl','fz'];
-function riskSeries(arr){
+function riskSeries(arr,start){ start=start||0; // nový sneh sa sčítava až od aktuálnej hodiny
   let lastWet=-99, cum=0, dry=99; const out=[];
   for(let i=0;i<arr.length;i++){
     const h=arr[i];
@@ -238,7 +238,7 @@ function riskSeries(arr){
     const prev=arr[i-1];
     const melt=prev&&prev.sd!=null&&h.sd!=null&&h.sd<prev.sd-0.003&&h.t2>0.3;
     const liquid=h.rain>=0.1;
-    if(h.snow>=0.05){cum+=h.snow;dry=0}else{dry++; if(dry>=4) cum=0;}
+    if(i<start){}else if(h.snow>=0.05){cum+=h.snow;dry=0}else{dry++; if(dry>=4) cum=0;}
     const wetPrev=(i-lastWet)<=3;
     if(liquid||melt) lastWet=i;
     let L=0; const why=[]; let tag='';

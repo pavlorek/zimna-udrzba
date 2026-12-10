@@ -726,7 +726,7 @@ const ST={
   snH:{n:'Intenzívne sneženie',s:'Intenzívne sneh.',c:'#6b21a8',t:'#ffffff'},
   fz:{n:'Mrznúci dážď / poľadovica',s:'Poľadovica',c:'#dc2626',t:'#ffffff'}};
 const ST_ORDER=['ok','fr','po','raL','ra','raH','ho','rf','snL','sn','snH','sl','fz'];
-function riskSeries(arr){
+function riskSeries(arr,start){ start=start||0; // nový sneh sa sčítava až od aktuálnej hodiny
   let lastWet=-99, cum=0, dry=99; const out=[];
   for(let i=0;i<arr.length;i++){
     const h=arr[i];
@@ -735,7 +735,7 @@ function riskSeries(arr){
     const prev=arr[i-1];
     const melt=prev&&prev.sd!=null&&h.sd!=null&&h.sd<prev.sd-0.003&&h.t2>0.3;
     const liquid=h.rain>=0.1;
-    if(h.snow>=0.05){cum+=h.snow;dry=0}else{dry++; if(dry>=4) cum=0;}
+    if(i<start){}else if(h.snow>=0.05){cum+=h.snow;dry=0}else{dry++; if(dry>=4) cum=0;}
     const wetPrev=(i-lastWet)<=3;
     if(liquid||melt) lastWet=i;
     let L=0; const why=[]; let tag='';
@@ -854,10 +854,13 @@ function render(){
   const ser=D.series, base=ser.best_match, keys=base.map(x=>x.k);
   const nowK=localKey(new Date()), nowH=hourKey(nowK);
   let i0=keys.indexOf(nowH); if(i0<0) i0=0;
-  const risks={}; for(const M of MODELS){ if(ser[M.k]&&!M.hide) risks[M.k]=riskSeries(ser[M.k]); }
+  const risks={}; for(const M of MODELS){ if(ser[M.k]&&!M.hide) risks[M.k]=riskSeries(ser[M.k],i0); }
   const cons=keys.map((_,i)=>consensus(risks,i));
   const E=ensProbs(D.ens,keys);
   D.ctx={keys,i0,risks,cons,nowK,E}; PCW=Object.assign({},autoWeights()||PCW0); D.ctx.pc=probCons();
+  { // štítok „Nový sneh X cm“ = vážený konsenzus modelov, sčítaný od teraz
+    let cum=0, dry=0; for(let i=i0;i<cons.length;i++){ const q=D.ctx.pc[i], sn=q?q.cm:0; if(sn>=0.05){cum+=sn;dry=0}else if(++dry>=4) cum=0;
+      const c=cons[i]; if(c&&/^Nový sneh/.test(c.tag)){ c.tag=`Nový sneh ${fmt(cum)} cm`; c.why=(c.why||[]).map(w=>/^nový sneh/.test(w)?`nový sneh od teraz ${fmt(cum)} cm (konsenzus)`:w); } } }
   renderNow(); renderAction(); renderSummary(); renderMatrix(); renderMain(); renderNowcast(); renderEns(); renderTable(); try{renderZones()}catch(e){console.error(e)} try{vfStore(); renderVer(); verFetch();}catch(e){console.error(e)} try{renderPc()}catch(e){console.error(e)} try{renderFmap()}catch(e){console.error(e)}
   checkAlerts(); try{fxUpdate()}catch(e){console.error(e)}
   $('upd').textContent='Aktualizované '+D.fetched.toLocaleTimeString('sk-SK',{hour:'2-digit',minute:'2-digit'});
@@ -892,7 +895,7 @@ function renderNow(){
   $('cStatus').classList.toggle('nodet',S.nowDet!=='1');
   { const dk=nowK.slice(0,10); let mx=-99,mn=99; for(const x of b){ if(x.k.slice(0,10)===dk&&x.t2!=null){ mx=Math.max(mx,x.t2); mn=Math.min(mn,x.t2); } }
     $('hT').textContent=(t2==null?'–':fmt(t2))+'°'; $('hTx').textContent='';
-    $('hSub').innerHTML=`Povrch ${fmt(cur.ts)} °C · rosný bod ${fmt(td)} °C${rhN!=null?' · vlhkosť '+rhN+' %':''}<br>Sneh túto hodinu ${fmt(cur.snow||0)} cm${mx>-99?` · ↑${fmt(Math.max(mx,t2??mx))}° / ↓${fmt(Math.min(mn,t2??mn))}°`:''}<br>${fullDay(nowK)}, ${hh(nowK)}`;
+    $('hSub').innerHTML=`Povrch ${fmt(cur.ts)} °C · rosný bod ${fmt(td)} °C${rhN!=null?' · vlhkosť '+rhN+' %':''}<br>Sneh túto hodinu ${fmt(D.ctx.pc&&D.ctx.pc[i0]?D.ctx.pc[i0].cm:(cur.snow||0))} cm${mx>-99?` · ↑${fmt(Math.max(mx,t2??mx))}° / ↓${fmt(Math.min(mn,t2??mn))}°`:''}<br>${fullDay(nowK)}, ${hh(nowK)}`;
     $('hDet').innerHTML=S.nowDet==='1'?$('stWhy').innerHTML:''; }
   document.title=(c.L>=2?'⚠ ':'')+LVL[c.L].s+' · Zimná údržba';
 }
@@ -906,7 +909,7 @@ function findEvent(from){
   let end=on, gap=0; for(let i=on+1;i<cons.length;i++){ if(cons[i]&&cons[i].L>=2){end=i;gap=0} else if(++gap>4) break; }
   let plow=-1; for(let i=on;i<=end;i++) if(cons[i].L===3){plow=i;break}
   let tsMin=99,snow=0,rain=0; const tags={};
-  for(let i=on;i<=end;i++){const c=cons[i]; tsMin=Math.min(tsMin,c.ts); snow+=c.snow||0; rain+=c.rain||0; tags[c.tag]=(tags[c.tag]||0)+1}
+  const PCe=D.ctx.pc||[]; for(let i=on;i<=end;i++){const c=cons[i], q=PCe[i]; tsMin=Math.min(tsMin,c.ts); snow+=q?q.cm:(c.snow||0); rain+=q?q.rr:(c.rain||0); tags[c.tag]=(tags[c.tag]||0)+1}
   const main=Object.entries(tags).sort((a,b)=>b[1]-a[1])[0][0];
   const kind=cons[on].tag;
   const snowy=/Snež|sneh/i.test(kind);
