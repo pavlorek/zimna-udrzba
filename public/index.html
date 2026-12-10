@@ -44,15 +44,15 @@
 #fxBg{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none}
 /* štýl ako aplikácia Počasie (One UI): obloha cez celú obrazovku, biele písmo, matné zaoblené karty bez rámika */
 body.fx{background:transparent;--cardop:10%;--text:#fff;--muted:rgba(255,255,255,.74);--line:rgba(255,255,255,.16);
-  --cardbg:color-mix(in srgb,#0c1d38 var(--cardop),rgba(255,255,255,.13));--panel2:rgba(255,255,255,.07);--shadow:none;--accent:#9bd4ff;--accent2:#c4e6ff}
-body.fx .card{border-radius:26px;backdrop-filter:blur(22px) saturate(1.25);-webkit-backdrop-filter:blur(22px) saturate(1.25);
-  border-color:rgba(255,255,255,calc(var(--brk,0) * .35));box-shadow:0 2px 14px rgba(0,0,0,calc(.10 + .08 * var(--brk,0)));text-shadow:0 1px 2px rgba(0,0,0,.18)}
-body.fx .card h2,body.fx .fold>summary{text-transform:none;letter-spacing:0;font-size:14.5px;font-weight:600;color:rgba(255,255,255,.9)}
+  --cardbg:color-mix(in srgb,#04122a var(--cardop),transparent);--panel2:rgba(255,255,255,.07);--shadow:none;--accent:#9bd4ff;--accent2:#c4e6ff}
+body.fx .card{border-radius:24px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  border-color:rgba(255,255,255,calc(var(--brk,0) * .35));box-shadow:none;text-shadow:0 1px 1px rgba(0,0,0,.12)}
+body.fx .card h2,body.fx .fold>summary{text-transform:none;letter-spacing:0;font-size:13px;font-weight:500;color:rgba(255,255,255,.82)}
 body.fx .fold>summary{padding:16px 18px}
 body.fx .fold .fbody{padding:0 18px 18px}
 body.fx .fold>summary:focus-visible{border-radius:26px}
-body.fx .kpi{background:rgba(255,255,255,.08);border-color:transparent;border-radius:16px}
-body.fx .tablewrap{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.12);border-radius:16px}
+body.fx .kpi{background:rgba(4,18,42,.08);border-color:transparent;border-radius:16px}
+body.fx .tablewrap{background:rgba(4,18,42,.05);border-color:rgba(255,255,255,.12);border-radius:16px}
 body.fx .vhead{background:transparent;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 body.fx .btn{background:rgba(255,255,255,.14);border-color:transparent;color:#fff;border-radius:999px}
 body.fx .btn:hover{background:rgba(255,255,255,.24)}
@@ -69,6 +69,12 @@ body.fx .neg{color:#a5e4ff} body.fx .pos{color:#ffb4a8}
 body.fx .L0,body.fx .L1,body.fx .L2,body.fx .L3,body.fx .status .lvl{background:rgba(255,255,255,.18);text-shadow:none}
 body.fx .L0{color:#b6f7c8} body.fx .L1{color:#ffe9a0} body.fx .L2{color:#ffd0a6} body.fx .L3{color:#ffc4c4}
 body.fx .err{background:rgba(185,28,28,.55);color:#fff;border-radius:18px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+#hero{display:none}
+body.fx #hero{display:block;padding:34px 6px 26px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.22)}
+#hero .hloc{font-size:22px;font-weight:600}
+#hero .htmp{font-size:88px;font-weight:300;line-height:1;margin:16px 0 6px;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+#hero .htxt{font-size:22px;font-weight:600;margin-bottom:12px}
+#hero .hsub{font-size:14px;font-weight:500;line-height:1.5}
 body.fx .foot,body.fx footer{color:rgba(255,255,255,.8);text-shadow:0 1px 2px rgba(0,0,0,.4)}
 html,body{margin:0}
 body{background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
@@ -308,6 +314,7 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
 
 <div class="wrap">
   <div class="err" id="err"></div>
+  <div id="hero" aria-live="polite"><div class="hloc">Gbeľany · Mobis</div><div class="htmp" id="hT">–°</div><div class="htxt" id="hTx"></div><div class="hsub" id="hSub"></div></div>
 
   <div class="cards" id="cards">
     <div class="card status nodet" id="cStatus">
@@ -878,6 +885,9 @@ function renderNow(){
   $('kTd').innerHTML=fmt(td)+'<small> °C</small>'+(rhN!=null?'<small> · '+rhN+' %</small>':'');
   $('kSd').innerHTML=fmt(cur.snow||0)+'<small> cm</small>';
   $('cStatus').classList.toggle('nodet',S.nowDet!=='1');
+  { const dk=nowK.slice(0,10); let mx=-99,mn=99; for(const x of b){ if(x.k.slice(0,10)===dk&&x.t2!=null){ mx=Math.max(mx,x.t2); mn=Math.min(mn,x.t2); } }
+    $('hT').textContent=(t2==null?'–':Math.round(t2))+'°'; $('hTx').textContent=(tx||'').replace(/^./,ch=>ch.toUpperCase());
+    $('hSub').innerHTML=(mx>-99?`↑${Math.round(mx)}° / ↓${Math.round(mn)}°<br>`:'')+`Povrch ${fmt(cur.ts)} °C · rosný bod ${fmt(td)} °C<br>${fullDay(nowK)}, ${hh(nowK)}`; }
   document.title=(c.L>=2?'⚠ ':'')+LVL[c.L].s+' · Zimná údržba';
 }
 
@@ -1302,21 +1312,21 @@ function fxScene(){
   else if(c===2||(cc!=null&&cc>=35)) type='partly';
   const inten=type==='snow'?Math.min(1,0.25+sn/1.2):type==='rain'?Math.min(1,0.25+rn/3):0.5;
   return {type,night,dusk,inten,key:type+night+dusk+Math.round(inten*4)}; }
-function fxSky(s){ // [hore, stred, dole]
-  const P={clear:[['#1565d8','#3b8be6','#7cbcf3'],['#060d2b','#0f1f4f','#243a78']],
-    partly:[['#2a6cc6','#4d8fd8','#8dbbe6'],['#0a1230','#17264f','#2d3d68']],
-    cloudy:[['#4f6580','#6c8099','#98a8ba'],['#121926','#1f2a3b','#344257']],
-    fog:[['#6d7c8e','#8996a5','#aeb8c3'],['#171d27','#252d39','#3b4452']],
-    rain:[['#33475f','#4a5f78','#71849a'],['#0c121c','#18212e','#2a3646']],
-    snow:[['#4f6b8f','#7088a8','#a3b6cc'],['#111a2a','#1f2b40','#36465f']]};
+function fxSky(s){ // [hore, stred, dole] – plné farby oblohy ako v aplikácii Počasie (One UI)
+  const P={clear:[['#6cb0f2','#3f93e0','#3388e2'],['#101a3c','#05285d','#06266b']],
+    partly:[['#78aee6','#4b92d4','#4189cf'],['#131d3a','#0d2a55','#0c2a5e']],
+    cloudy:[['#9fbfd6','#5a83a0','#4a7593'],['#1a2333','#1e3046','#1d3148']],
+    fog:[['#b5c3cc','#8ea3b1','#8399a8'],['#1d232c','#2a3440','#2c3744']],
+    rain:[['#a3c4cc','#86bcbf','#7eb5b8'],['#122028','#173439','#173a40']],
+    snow:[['#a8c4de','#8aaad1','#7e9fd1'],['#141e34','#1e3258','#203661']]};
   let c=P[s.type][s.night?1:0];
-  if(s.dusk&&!s.night) c=s.type==='clear'||s.type==='partly'?['#2b3f7a','#7a6a9c','#f0a47e']:['#34405e','#6b6680','#b39190'];
+  if(s.dusk&&!s.night) c=s.type==='clear'||s.type==='partly'?['#2e4a8a','#6d79b0','#e7a487']:['#3b4a6a','#66708c','#a98f96'];
   return c; }
 function fxResize(){ const c=FX.cv; FX.dpr=Math.min(2,devicePixelRatio||1); FX.w=innerWidth; FX.h=innerHeight;
   c.width=Math.round(FX.w*FX.dpr); c.height=Math.round(FX.h*FX.dpr); FX.ctx.setTransform(FX.dpr,0,0,FX.dpr,0,0); fxBuild(true); }
 function fxBuild(keep){
   const s=FX.scene; if(!s) return; const W=FX.w,H=FX.h, mob=W<700, R=Math.random;
-  const [a,m,b]=fxSky(s); const g=FX.ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,a); g.addColorStop(.5,m); g.addColorStop(1,b); FX.bg=g; document.documentElement.style.background=a; const tc=document.querySelector('meta[name=theme-color]'); if(tc) tc.content=a;
+  const [a,m,b]=fxSky(s); const g=FX.ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,a); g.addColorStop(.32,m); g.addColorStop(1,b); FX.bg=g; document.documentElement.style.background=b; const tc=document.querySelector('meta[name=theme-color]'); if(tc) tc.content=a;
   const nc={clear:0,partly:4,cloudy:8,fog:5,rain:8,snow:7}[s.type]*(mob?.7:1);
   if(!keep||FX.clouds.length!==Math.round(nc)) FX.clouds=Array.from({length:Math.round(nc)},()=>{ const r=(mob?95:160)*(0.7+R()*.8); return {x:R()*W*1.4-W*.2,y:R()*H*(s.type==='fog'?1:.5)+(s.type==='fog'?0:H*.03),r,v:(0.04+R()*.08)*(s.type==='fog'?2:1),a:(s.night?0.09:0.2)+R()*.13,puffs:Array.from({length:4},(_,i)=>({dx:(i-1.5)*r*.55+(R()-.5)*r*.2,dy:(R()-.5)*r*.25-(i===1||i===2?r*.22:0),r:r*(0.5+R()*.3)}))}; });
   FX.stars=s.night&&(s.type==='clear'||s.type==='partly')?Array.from({length:mob?60:120},()=>({x:R()*W,y:R()*H*.6,r:R()*1.2+.3,p:R()*6.28})):[];
