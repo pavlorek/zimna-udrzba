@@ -24,15 +24,16 @@ async function token(st) {
   return t.access;
 }
 
-export default async () => {
+export default async (req) => {
+  const diag = req && new URL(req.url).searchParams.has('diag'), log = [];
   const st = getStore({ name: 'zu-netatmo', consistency: 'strong' });
   let c = null;
   try {
     c = await st.get('data', { type: 'json' });
-    if (c && Date.now() - c.fetched < 5 * 60e3) return json(c);
+    if (c && Date.now() - c.fetched < 5 * 60e3 && !diag) return json(c);
     // po chybe Netatmo nevolaj znova skôr ako o 3 min (šetrí limity, Netatmo sa medzitým zotaví)
     const e0 = await st.get('err', { type: 'json' }).catch(() => null);
-    if (e0 && Date.now() - e0.at < 3 * 60e3) throw new Error(e0.msg);
+    if (e0 && Date.now() - e0.at < 3 * 60e3 && !diag) throw new Error(e0.msg);
     const tok = await token(st);
     if (!tok) return json({ configured: false });
     // Netatmo pri veľkej oblasti často vracia 503 → najprv malé okno okolo staníc/areálu, až potom väčšie
@@ -42,16 +43,22 @@ export default async () => {
     if (locs.length) boxes.push(box(Math.min(...locs.map(l => l[1])) - .01, Math.max(...locs.map(l => l[1])) + .01, Math.min(...locs.map(l => l[0])) - .01, Math.max(...locs.map(l => l[0])) + .01));
     boxes.push(box(LAT - .05, LAT + .05, LON - .07, LON + .07), box(LAT - .12, LAT + .12, LON - .17, LON + .17), BOX);
     const t0 = Date.now(), body = new Map(); let lastErr = '';
-    for (const b of boxes) {
-      if (Date.now() - t0 > 7000) break;    // Netlify funkcia má limit 10 s
+    // varianty dotazu: iný server (app.netatmo.net používa aj web mapa) a required_data – pri výpadku jednej cesty skús ďalšiu
+    const tries = [];
+    for (const b of boxes.slice(0, 2)) for (const v of [['api.netatmo.com', {}], ['app.netatmo.net', {}], ['api.netatmo.com', { required_data: 'temperature' }]]) tries.push([v[0], { ...b, ...v[1] }]);
+    tries.push(['api.netatmo.com', boxes[boxes.length - 1]]);
+    for (const [host, b] of tries) {
+      if (Date.now() - t0 > 8000) break;    // Netlify funkcia má limit 10 s
       try {
-        const r = await fetch('https://api.netatmo.com/api/getpublicdata?' + new URLSearchParams({ ...b, filter: 'false' }), { headers: { authorization: 'Bearer ' + tok }, signal: AbortSignal.timeout(3500) });
+        const r = await fetch(`https://${host}/api/getpublicdata?` + new URLSearchParams({ ...b, filter: 'false' }), { headers: { authorization: 'Bearer ' + tok }, signal: AbortSignal.timeout(2500) });
         const j = await r.json().catch(() => ({}));
+        log.push({ host, w: +(b.lon_ne - b.lon_sw).toFixed(2), rd: b.required_data || '', st: r.status, n: (j.body || []).length, err: j.error && j.error.message });
         if (!r.ok) { lastErr = 'Netatmo ' + (j.error && j.error.message || r.status); continue; }
         for (const s of j.body || []) if (STATIONS.includes(String(s._id).toLowerCase())) body.set(String(s._id).toLowerCase(), s);
         if (body.size >= STATIONS.length) break;
-      } catch (e) { lastErr = 'Netatmo ' + (e.name === 'TimeoutError' ? 'neodpovedá' : e.message); }
+      } catch (e) { lastErr = 'Netatmo ' + (e.name === 'TimeoutError' ? 'neodpovedá' : e.message); log.push({ host, err: lastErr }); }
     }
+    if (!body.size && diag) return json({ diag: log });
     if (!body.size) { const msg = lastErr || 'Netatmo: stanice sa nenašli'; await st.setJSON('err', { at: Date.now(), msg }).catch(() => {}); throw new Error(msg); }
     const nl = [...body.values()].map(s => s.place && s.place.location).filter(Boolean);
     if (nl.length) await st.setJSON('locs', nl).catch(() => {});
@@ -77,6 +84,7 @@ export default async () => {
     const rain = list.filter(o => o.rain1h != null);
     const out = { configured: true, fetched: Date.now(), n: ok.length, t, rh, td: t != null && rh ? Math.round(dew(t, rh) * 10) / 10 : null,
       rain1h: rain.length ? avg(rain.map(o => o.rain1h)) : null, stations: list, found: list.length };
+    if (diag) out.diag = log;
     await st.setJSON('data', out);
     return json(out);
   } catch (e) {
