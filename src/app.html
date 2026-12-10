@@ -111,6 +111,7 @@ header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--b
 .upd{color:var(--muted);font-size:12px;white-space:nowrap;flex:none}
 .grid{display:grid;gap:14px}
 .card{background:var(--cardbg);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:16px;min-width:0}
+.card{background-origin:border-box!important;background-repeat:no-repeat!important} /* farebný prechod karty nesmie pretiecť pod okraj (oranžový pásik vpravo/dole) */
 .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:12px}
 .cards>*{grid-column:span 6;margin-top:0!important}
