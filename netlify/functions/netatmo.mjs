@@ -4,6 +4,7 @@
 import { getStore } from '@netlify/blobs';
 
 const STATIONS = ['70:ee:50:71:33:6c', '70:ee:50:19:3a:40', '70:ee:50:19:cd:e4'];
+const LAT = 49.2123, LON = 18.8343;
 const BOX = { lat_ne: 49.32, lon_ne: 19.00, lat_sw: 49.10, lon_sw: 18.66 };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const dew = (t, rh) => { if (t == null || !rh) return null; const a = 17.62, b = 243.12, g = Math.log(rh / 100) + a * t / (b + t); return b * g / (a - g); };
@@ -34,15 +35,27 @@ export default async () => {
     if (e0 && Date.now() - e0.at < 3 * 60e3) throw new Error(e0.msg);
     const tok = await token(st);
     if (!tok) return json({ configured: false });
-    const q = new URLSearchParams({ ...BOX, filter: 'false' });
-    let r, j;
-    for (let k = 0; k < 3; k++) {            // dočasná chyba Netatmo (5xx) → skús ešte 2× po 1,5 s
-      r = await fetch('https://api.netatmo.com/api/getpublicdata?' + q, { headers: { authorization: 'Bearer ' + tok } });
-      j = await r.json().catch(() => ({}));
-      if (r.ok || r.status < 500) break;
-      await new Promise(f => setTimeout(f, 1500));
+    // Netatmo pri veľkej oblasti často vracia 503 → najprv malé okno okolo staníc/areálu, až potom väčšie
+    const locs = (await st.get('locs', { type: 'json' }).catch(() => null)) || [];
+    const box = (la0, la1, lo0, lo1) => ({ lat_sw: la0, lat_ne: la1, lon_sw: lo0, lon_ne: lo1 });
+    const boxes = [];
+    if (locs.length) boxes.push(box(Math.min(...locs.map(l => l[1])) - .01, Math.max(...locs.map(l => l[1])) + .01, Math.min(...locs.map(l => l[0])) - .01, Math.max(...locs.map(l => l[0])) + .01));
+    boxes.push(box(LAT - .05, LAT + .05, LON - .07, LON + .07), box(LAT - .12, LAT + .12, LON - .17, LON + .17), BOX);
+    const t0 = Date.now(), body = new Map(); let lastErr = '';
+    for (const b of boxes) {
+      if (Date.now() - t0 > 7000) break;    // Netlify funkcia má limit 10 s
+      try {
+        const r = await fetch('https://api.netatmo.com/api/getpublicdata?' + new URLSearchParams({ ...b, filter: 'false' }), { headers: { authorization: 'Bearer ' + tok }, signal: AbortSignal.timeout(3500) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { lastErr = 'Netatmo ' + (j.error && j.error.message || r.status); continue; }
+        for (const s of j.body || []) if (STATIONS.includes(String(s._id).toLowerCase())) body.set(String(s._id).toLowerCase(), s);
+        if (body.size >= STATIONS.length) break;
+      } catch (e) { lastErr = 'Netatmo ' + (e.name === 'TimeoutError' ? 'neodpovedá' : e.message); }
     }
-    if (!r.ok) { const msg = 'Netatmo ' + (j.error && j.error.message || r.status); await st.setJSON('err', { at: Date.now(), msg }).catch(() => {}); throw new Error(msg); }
+    if (!body.size) { const msg = lastErr || 'Netatmo: stanice sa nenašli'; await st.setJSON('err', { at: Date.now(), msg }).catch(() => {}); throw new Error(msg); }
+    const nl = [...body.values()].map(s => s.place && s.place.location).filter(Boolean);
+    if (nl.length) await st.setJSON('locs', nl).catch(() => {});
+    const j = { body: [...body.values()] };
     const now = Date.now() / 1000, list = [];
     for (const s of j.body || []) {
       if (!STATIONS.includes(String(s._id).toLowerCase())) continue;
