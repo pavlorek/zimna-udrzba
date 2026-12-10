@@ -53,7 +53,7 @@ body.fx .fold .fbody{padding:0 18px 18px}
 body.fx .fold>summary:focus-visible{border-radius:26px}
 body.fx .kpi{background:rgba(4,18,42,.08);border-color:transparent;border-radius:16px}
 body.fx .tablewrap{background:rgba(4,18,42,.05);border-color:rgba(255,255,255,.12);border-radius:16px}
-body.fx .vhead{background:transparent;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+body.fx .vhead,body.fx table.h th{background:color-mix(in srgb,var(--sky,#3a6a9a) 88%,#04122a);backdrop-filter:none;-webkit-backdrop-filter:none}
 body.fx .btn{background:rgba(255,255,255,.14);border-color:transparent;color:#fff;border-radius:999px}
 body.fx .btn:hover{background:rgba(255,255,255,.24)}
 body.fx .btn.on{background:#fff;color:#0b3a66}
@@ -76,6 +76,8 @@ body.fx #hero{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.22)}
 #hero .hloc{font-size:22px;font-weight:600}
 #hero .htmp{font-size:88px;font-weight:300;line-height:1;margin:16px 0 6px;letter-spacing:-2px;font-variant-numeric:tabular-nums}
 #hero .htxt{font-size:22px;font-weight:600;margin-bottom:12px}
+#hero .htxt:empty{display:none}
+#hero .htmp{margin-bottom:14px}
 #hero .hsub{font-size:14px;font-weight:500;line-height:1.5}
 body.fx .foot,body.fx footer{color:rgba(255,255,255,.8);text-shadow:0 1px 2px rgba(0,0,0,.4)}
 html,body{margin:0}
@@ -502,10 +504,11 @@ const DAYS=['Ne','Po','Ut','St','Št','Pi','So'];
 const DAYF=['nedeľa','pondelok','utorok','streda','štvrtok','piatok','sobota'];
 const CARDS_OLD=[['fVer','Presnosť modelov (meranie SHMÚ)'],['fSum','Najbližších 48 h (mobil)'],['fMain','Graf teplôt a zrážok'],['fNow','Nowcast po 15 minútach'],['fEns','Pravdepodobnosti z ensemblov'],['fPc','Pravdepodobnostný konsenzus']];
 const CARDS=[['cAction','Najbližší zásah'],['fMain','Graf teplôt a zrážok'],['cTbl','Hodinová tabuľka'],['cMatrix','Počasie po hodinách · porovnanie modelov'],['fMap','Animácia zrážok (ALADIN)'],['sum','Najbližších 48 h',1],['fZone','Plán zásahu podľa zón'],['fNow','Nowcast po 15 minútach'],['fEns','Pravdepodobnosti z ensemblov'],['fPc','Pravdepodobnostný konsenzus'],['fVer','Presnosť modelov (meranie SHMÚ)']];
-const CARD_DEF_OFF={sum:1,fZone:1,fNow:1,fEns:1,fPc:1,fVer:1};
+const CARD_DEF_OFF={cMatrix:1,sum:1,fZone:1,fNow:1,fEns:1,fPc:1,fVer:1};
 const DEF={plow:3,lead:1,mode:'balanced',hor:12,ref:15,snd:'1',theme:'auto',fmSpeed:2000,show:{},autoW:'0',nowDet:'0',vis:null,order:null,axis:'auto',ser:null,fx:'1',op:10,br:0};
 let S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem('zu_set')||'{}')); if(!localStorage.getItem('zu_v3')){S.lead=1; localStorage.setItem('zu_v3','1'); localStorage.setItem('zu_set',JSON.stringify(S));}}catch(e){}
+try{ if(S.vis&&!localStorage.getItem('zu_v4')){ S.vis.cMatrix=false; localStorage.setItem('zu_v4','1'); localStorage.setItem('zu_set',JSON.stringify(S)); } }catch(e){}
 if(!S.vis){ S.vis={}; for(const [id] of CARDS) S.vis[id]=!CARD_DEF_OFF[id]; S.vis.sum=false; if(S.show) for(const k in S.show) if(S.show[k]) S.vis[k==='fSum'?'sum':k]=true; }
 const $=id=>document.getElementById(id);
 const css=v=>getComputedStyle(document.body||document.documentElement).getPropertyValue(v).trim();
@@ -888,7 +891,7 @@ function renderNow(){
   $('kSd').innerHTML=fmt(cur.snow||0)+'<small> cm</small>';
   $('cStatus').classList.toggle('nodet',S.nowDet!=='1');
   { const dk=nowK.slice(0,10); let mx=-99,mn=99; for(const x of b){ if(x.k.slice(0,10)===dk&&x.t2!=null){ mx=Math.max(mx,x.t2); mn=Math.min(mn,x.t2); } }
-    $('hT').textContent=(t2==null?'–':fmt(t2))+'°'; $('hTx').textContent=c.L>0?c.tag:(tx||'Bez rizika').replace(/^./,ch=>ch.toUpperCase());
+    $('hT').textContent=(t2==null?'–':fmt(t2))+'°'; $('hTx').textContent='';
     $('hSub').innerHTML=`Povrch ${fmt(cur.ts)} °C · rosný bod ${fmt(td)} °C${rhN!=null?' · vlhkosť '+rhN+' %':''}<br>Sneh túto hodinu ${fmt(cur.snow||0)} cm${mx>-99?` · ↑${fmt(Math.max(mx,t2??mx))}° / ↓${fmt(Math.min(mn,t2??mn))}°`:''}<br>${fullDay(nowK)}, ${hh(nowK)}`;
     $('hDet').innerHTML=S.nowDet==='1'?$('stWhy').innerHTML:''; }
   document.title=(c.L>=2?'⚠ ':'')+LVL[c.L].s+' · Zimná údržba';
@@ -924,7 +927,7 @@ function renderAction(){
     bar.innerHTML=h+`</div><div class="abarl"><span>teraz</span><span>${T(keys[m])}</span><span>${T(keys[e])}</span></div>`; };
   if(ev.none){
     $('acWhen').textContent='Bez zásahu';
-    $('acWhat').innerHTML=lvlPill(0,'48 h bez rizika');
+    $('acWhat').textContent='';
     $('acCount').textContent=ev.watch>=0?'Len zvýšená pozornosť – posyp podľa konsenzu modelov netreba.':'Žiadne riziko podľa konsenzu modelov.';
     if(ev.watch>=0){ drawBar(ev.watch+6);
       st.innerHTML=fact('Sledovať',`od ${T(keys[ev.watch])} <small>· ${cons[ev.watch].tag.toLowerCase()}</small>`)+fact('Čo urobiť','Kontrola povrchov – mostíky, rampy, chodníky v tieni'); }
@@ -933,7 +936,7 @@ function renderAction(){
   const startK=nkey(ev.startN), nowN=keyNum(nowK), c0=cons[ev.on];
   $('cAction').style.background=`linear-gradient(135deg,color-mix(in srgb,var(--l${c0.L}bg) 85%,transparent),var(--cardbg) 65%)`;
   $('acWhen').textContent=ev.startN<=nowN?'TERAZ':T(startK);
-  $('acWhat').innerHTML=lvlPill(c0.L,ev.kind);
+  $('acWhat').textContent=/námraz/i.test(ev.kind)?'':ev.kind;
   updCountdown();
   drawBar(ev.end);
   const durH=ev.end-ev.on+1;
@@ -945,7 +948,7 @@ function renderAction(){
   h+=fact('Spolu',tot.map(x=>`<span style="white-space:nowrap">${x}</span>`).join(' · '));
   st.innerHTML=h;
   let nx=findEvent(ev.end+1), guard=0, n='';
-  while(!nx.none && guard++<3){ n+=`<div>Potom <b>${T(keys[nx.on])} – ${hh(keys[nx.end])}</b> ${lvlPill(cons[nx.on].L,nx.kind)}${nx.snow>=0.1?' · sneh '+fmt(nx.snow)+' cm':''}${nx.rain>=0.1?' · dážď '+fmt(nx.rain)+' mm':''}${nx.plow>=0?' · pluhovať od '+hh(keys[nx.plow]):''}</div>`; nx=findEvent(nx.end+1); }
+  while(!nx.none && guard++<3){ n+=`<div>Potom <b>${T(keys[nx.on])} – ${hh(keys[nx.end])}</b> ${/námraz/i.test(nx.kind)?'':'· <b>'+nx.kind+'</b>'}${nx.snow>=0.1?' · sneh '+fmt(nx.snow)+' cm':''}${nx.rain>=0.1?' · dážď '+fmt(nx.rain)+' mm':''}${nx.plow>=0?' · pluhovať od '+hh(keys[nx.plow]):''}</div>`; nx=findEvent(nx.end+1); }
   nx0.innerHTML=n;
 }
 function updCountdown(){
@@ -1304,8 +1307,13 @@ function sunAlt(d){ // približná výška Slnka v stupňoch pre areál
   const utcH=d.getUTCHours()+d.getUTCMinutes()/60, solar=(utcH+LON/15-12)*15;
   return Math.asin(Math.sin(LAT*rad)*Math.sin(decl*rad)+Math.cos(LAT*rad)*Math.cos(decl*rad)*Math.cos(solar*rad))/rad; }
 function fxScene(){
-  let x=null; try{ const {i0}=D.ctx; x=D.series.prim[i0]; }catch(e){}
-  const c=x&&x.code!=null?x.code:2, sn=x?x.snow||0:0, rn=x?x.rain||0:0, cc=x&&x.cloud!=null?x.cloud:null;
+  let x=null, q=null; try{ const {i0}=D.ctx; x=D.series.prim[i0]; q=D.ctx.pc&&D.ctx.pc[i0]; }catch(e){}
+  let c=x&&x.code!=null?x.code:2, sn=x?x.snow||0:0, rn=x?x.rain||0:0; const cc=x&&x.cloud!=null?x.cloud:null;
+  if(q){ sn=q.pA>=.5?q.cm:0; rn=q.pA>=.5?q.rr:0; } // konsenzus modelov
+  const NA=D&&D.na&&D.na.n>0&&Date.now()-D.na.fetched<90*60e3?D.na:null;
+  if(NA&&NA.rain1h!=null){ // reálne meranie má prednosť
+    const wet=NA.rain1h>=0.1, cold=NA.t!=null&&NA.t<=0.5; sn=wet&&cold?Math.max(0.1,NA.rain1h):0; rn=wet&&!cold?NA.rain1h:0; }
+  if(sn<0.03&&rn<0.05&&((c>=51&&c<=86)||c>=95)) c=3; // podľa merania/konsenzu nezráža → len zamračené
   const alt=sunAlt(new Date()), night=alt<-4, dusk=alt>=-4&&alt<6;
   let type='clear';
   if(sn>=0.03||[71,73,75,77,85,86].includes(c)) type='snow';
@@ -1329,7 +1337,7 @@ function fxResize(){ const c=FX.cv; FX.dpr=Math.min(2,devicePixelRatio||1); FX.w
   c.width=Math.round(FX.w*FX.dpr); c.height=Math.round(FX.h*FX.dpr); FX.ctx.setTransform(FX.dpr,0,0,FX.dpr,0,0); fxBuild(true); }
 function fxBuild(keep){
   const s=FX.scene; if(!s) return; const W=FX.w,H=FX.h, mob=W<700, R=Math.random;
-  const [a,m,b]=fxSky(s); const g=FX.ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,a); g.addColorStop(.32,m); g.addColorStop(1,b); FX.bg=g; document.documentElement.style.background=b; const tc=document.querySelector('meta[name=theme-color]'); if(tc) tc.content=a;
+  const [a,m,b]=fxSky(s); const g=FX.ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,a); g.addColorStop(.32,m); g.addColorStop(1,b); FX.bg=g; document.documentElement.style.background=b; document.body.style.setProperty('--sky',m); const tc=document.querySelector('meta[name=theme-color]'); if(tc) tc.content=a;
   const nc={clear:0,partly:4,cloudy:8,fog:5,rain:8,snow:7}[s.type]*(mob?.7:1);
   if(!keep||FX.clouds.length!==Math.round(nc)) FX.clouds=Array.from({length:Math.round(nc)},()=>{ const r=(mob?95:160)*(0.7+R()*.8); return {x:R()*W*1.4-W*.2,y:R()*H*(s.type==='fog'?1:.5)+(s.type==='fog'?0:H*.03),r,v:(0.04+R()*.08)*(s.type==='fog'?2:1),a:(s.night?0.09:0.2)+R()*.13,puffs:Array.from({length:4},(_,i)=>({dx:(i-1.5)*r*.55+(R()-.5)*r*.2,dy:(R()-.5)*r*.25-(i===1||i===2?r*.22:0),r:r*(0.5+R()*.3)}))}; });
   FX.stars=s.night&&(s.type==='clear'||s.type==='partly')?Array.from({length:mob?60:120},()=>({x:R()*W,y:R()*H*.6,r:R()*1.2+.3,p:R()*6.28})):[];
