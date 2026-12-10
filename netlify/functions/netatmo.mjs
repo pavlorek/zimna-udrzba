@@ -74,7 +74,7 @@ export default async (req) => {
     const now = Date.now() / 1000, list = [];
     for (const s of j.body || []) {
       const l = s.place && s.place.location;
-      const o = { id: s._id, alt: s.place && s.place.altitude, km: l ? Math.round(km(l[1], l[0]) * 10) / 10 : null, pin: STATIONS.includes(String(s._id).toLowerCase()), t: null, rh: null, ts: null, p: null, rain1h: null, rain24h: null, wind: null, gust: null };
+      const o = { id: s._id, alt: s.place && s.place.altitude, km: l ? Math.round(km(l[1], l[0]) * 10) / 10 : null, lat: l ? l[1] : null, lon: l ? l[0] : null, pin: STATIONS.includes(String(s._id).toLowerCase()), t: null, rh: null, ts: null, p: null, rain1h: null, rain24h: null, wind: null, gust: null };
       for (const m of Object.values(s.measures || {})) {
         if (m.type && m.res) { const ti = m.type.indexOf('temperature'), hi = m.type.indexOf('humidity'), pi = m.type.indexOf('pressure');
           for (const [ts, v] of Object.entries(m.res)) { if (ti >= 0 && v[ti] != null) { o.t = v[ti]; o.ts = +ts; } if (hi >= 0 && v[hi] != null) o.rh = v[hi]; if (pi >= 0 && v[pi] != null) o.p = v[pi]; } }
