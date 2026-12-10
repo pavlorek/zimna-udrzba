@@ -69,7 +69,12 @@ body.fx .neg{color:#a5e4ff} body.fx .pos{color:#ffb4a8}
 body.fx .L0,body.fx .L1,body.fx .L2,body.fx .L3,body.fx .lvl{background:rgba(4,18,42,.32);text-shadow:none}
 body.fx .L0{color:#b6f7c8} body.fx .L1{color:#ffe9a0} body.fx .L2{color:#ffd0a6} body.fx .L3{color:#ffc4c4}
 body.fx .err{background:rgba(185,28,28,.55);color:#fff;border-radius:18px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-#hero{display:block;padding:4px 6px 22px}
+#hero{display:block;padding:calc(10px + env(safe-area-inset-top,0px)) 6px 22px}
+#hero{position:relative;z-index:25}
+#hero .hrow{display:flex;align-items:center;gap:10px}
+#hero .hrow .hloc{flex:1;min-width:0}
+#hero .upd{text-shadow:none}
+
 #hero .htmp{margin-top:8px}
 body.fx #hero{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.22)}
 #hero .hdet{font-size:12.5px;opacity:.85;margin-top:8px;max-width:640px}
@@ -154,7 +159,7 @@ section{margin-top:14px}
 .vgrid .vt{font-size:12px;font-variant-numeric:tabular-nums;line-height:22px;color:var(--muted)}
 .vgrid.vnow .vt{color:var(--text);font-weight:700}
 .vgrid.vnow .cell{outline:2px solid var(--text);outline-offset:-2px}
-.vhead,.vfoot{font-size:10.5px;color:var(--muted);text-align:center;position:sticky;top:44px;background:var(--panel);z-index:2;padding:4px 0}
+.vhead,.vfoot{font-size:10.5px;color:var(--muted);text-align:center;position:sticky;top:0;background:var(--panel);z-index:2;padding:4px 0}
 .vhead>div:first-child,.vfoot>div:first-child{text-align:left}
 .vhead>div{overflow:hidden;text-overflow:clip;white-space:nowrap;letter-spacing:-.3px;font-size:9.5px}
 .vfoot{position:static;font-variant-numeric:tabular-nums}
@@ -306,8 +311,10 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap">
-  <h1 class="ttl" hidden>Zimná údržba · Mobis Slovakia</h1>
+
+
+<div class="wrap">
+  <div id="hero" aria-live="polite"><div class="hrow"><div class="hloc">Gbeľany · Mobis</div>
   <div class="upd" id="upd">Načítavam…</div>
   <div class="menu">
     <button class="btn mbtn" id="bMenu" aria-label="Menu" aria-expanded="false">⋮</button>
@@ -318,11 +325,8 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
       <button class="btn" id="bSet">⚙ Nastavenia</button>
     </div>
   </div>
-</div></header>
-
-<div class="wrap">
-  <div class="err" id="err"></div>
-  <div id="hero" aria-live="polite"><div class="hloc">Gbeľany · Mobis</div><div class="htmp" id="hT">–°</div><div class="htxt" id="hTx"></div><div class="hsub" id="hSub"></div><div class="hdet" id="hDet"></div></div>
+</div><div class="htmp" id="hT">–°</div><div class="htxt" id="hTx"></div><div class="hsub" id="hSub"></div><div class="hdet" id="hDet"></div></div>
+  <div class="err" id="err" style="margin:0 0 12px"></div>
 
   <div class="cards" id="cards">
     <div class="card status nodet" id="cStatus" hidden>
@@ -909,8 +913,8 @@ function findEvent(from){
   if(on<0){ let w=-1; for(let i=i0;i<Math.min(cons.length,i0+48);i++) if(cons[i]&&cons[i].L===1){w=i;break}
     return {none:true,watch:w}; }
   if(from!==i0){ /* subsequent events: no watch logic */ }
-  let end=on, gap=0; for(let i=on+1;i<cons.length;i++){ if(cons[i]&&cons[i].L>=2){end=i;gap=0} else if(++gap>4) break; }
-  { const P=D.ctx.pc||[], wet=i=>P[i]&&P[i].pA>=.5&&(P[i].mm||0)>=0.1; let g=0; for(let i=end+1;i<cons.length;i++){ if(wet(i)){end=i;g=0} else if(++g>2) break; } }
+  const P=D.ctx.pc||[], act=i=>(cons[i]&&cons[i].L>=2)||(P[i]&&((P[i].cm||0)>=0.05||(P[i].rr||0)>=0.05));
+  let end=on, gap=0; for(let i=on+1;i<cons.length;i++){ if(act(i)){end=i;gap=0} else if(++gap>=2) break; }
   let plow=-1; for(let i=on;i<=end;i++) if(cons[i].L===3){plow=i;break}
   let tsMin=99,snow=0,rain=0; const tags={};
   const PCe=D.ctx.pc||[]; for(let i=on;i<=end;i++){const c=cons[i], q=PCe[i]; tsMin=Math.min(tsMin,c.ts); snow+=q?q.cm:(c.snow||0); rain+=q?q.rr:(c.rain||0); tags[c.tag]=(tags[c.tag]||0)+1}
