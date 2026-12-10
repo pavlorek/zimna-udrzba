@@ -29,12 +29,20 @@ export default async () => {
   try {
     c = await st.get('data', { type: 'json' });
     if (c && Date.now() - c.fetched < 5 * 60e3) return json(c);
+    // po chybe Netatmo nevolaj znova skôr ako o 3 min (šetrí limity, Netatmo sa medzitým zotaví)
+    const e0 = await st.get('err', { type: 'json' }).catch(() => null);
+    if (e0 && Date.now() - e0.at < 3 * 60e3) throw new Error(e0.msg);
     const tok = await token(st);
     if (!tok) return json({ configured: false });
     const q = new URLSearchParams({ ...BOX, filter: 'false' });
-    const r = await fetch('https://api.netatmo.com/api/getpublicdata?' + q, { headers: { authorization: 'Bearer ' + tok } });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error('Netatmo ' + (j.error && j.error.message || r.status));
+    let r, j;
+    for (let k = 0; k < 3; k++) {            // dočasná chyba Netatmo (5xx) → skús ešte 2× po 1,5 s
+      r = await fetch('https://api.netatmo.com/api/getpublicdata?' + q, { headers: { authorization: 'Bearer ' + tok } });
+      j = await r.json().catch(() => ({}));
+      if (r.ok || r.status < 500) break;
+      await new Promise(f => setTimeout(f, 1500));
+    }
+    if (!r.ok) { const msg = 'Netatmo ' + (j.error && j.error.message || r.status); await st.setJSON('err', { at: Date.now(), msg }).catch(() => {}); throw new Error(msg); }
     const now = Date.now() / 1000, list = [];
     for (const s of j.body || []) {
       if (!STATIONS.includes(String(s._id).toLowerCase())) continue;
@@ -60,7 +68,7 @@ export default async () => {
     return json(out);
   } catch (e) {
     // pri chybe (napr. dočasný výpadok Netatmo) vráť posledné platné údaje, ak nie sú staršie ako 60 min
-    if (c && c.n && Date.now() - c.fetched < 60 * 60e3) return json({ ...c, stale: true, error2: String(e.message || e) });
+    if (c && c.n && Date.now() - c.fetched < 90 * 60e3) return json({ ...c, stale: true, error2: String(e.message || e) });
     return json({ configured: true, error: String(e.message || e) }, 200);
   }
 };
