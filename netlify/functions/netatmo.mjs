@@ -25,8 +25,9 @@ async function token(st) {
 
 export default async () => {
   const st = getStore({ name: 'zu-netatmo', consistency: 'strong' });
+  let c = null;
   try {
-    const c = await st.get('data', { type: 'json' });
+    c = await st.get('data', { type: 'json' });
     if (c && Date.now() - c.fetched < 5 * 60e3) return json(c);
     const tok = await token(st);
     if (!tok) return json({ configured: false });
@@ -57,7 +58,11 @@ export default async () => {
       rain1h: rain.length ? avg(rain.map(o => o.rain1h)) : null, stations: list, found: list.length };
     await st.setJSON('data', out);
     return json(out);
-  } catch (e) { return json({ configured: true, error: String(e.message || e) }, 200); }
+  } catch (e) {
+    // pri chybe (napr. dočasný výpadok Netatmo) vráť posledné platné údaje, ak nie sú staršie ako 60 min
+    if (c && c.n && Date.now() - c.fetched < 60 * 60e3) return json({ ...c, stale: true, error2: String(e.message || e) });
+    return json({ configured: true, error: String(e.message || e) }, 200);
+  }
 };
 
 export const config = { path: '/api/netatmo' };
