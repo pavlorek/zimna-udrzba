@@ -69,7 +69,8 @@ body.fx .neg{color:#a5e4ff} body.fx .pos{color:#ffb4a8}
 body.fx .L0,body.fx .L1,body.fx .L2,body.fx .L3,body.fx .lvl{background:rgba(4,18,42,.32);text-shadow:none}
 body.fx .L0{color:#b6f7c8} body.fx .L1{color:#ffe9a0} body.fx .L2{color:#ffd0a6} body.fx .L3{color:#ffc4c4}
 body.fx .err{background:rgba(185,28,28,.55);color:#fff;border-radius:18px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-#hero{display:block;padding:30px 6px 22px}
+#hero{display:block;padding:4px 6px 22px}
+#hero .htmp{margin-top:8px}
 body.fx #hero{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.22)}
 #hero .hdet{font-size:12.5px;opacity:.85;margin-top:8px;max-width:640px}
 #hero .hdet .note{color:inherit}
@@ -87,6 +88,8 @@ a{color:var(--accent)}
 header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .top{padding-top:env(safe-area-inset-top,0px)}
 .top .wrap{display:flex;align-items:center;gap:10px;padding-top:6px;padding-bottom:6px;flex-wrap:nowrap}
+.ttl[hidden]{display:none}
+.top .upd{margin-left:auto}
 .ttl{flex:1;min-width:0;margin:0;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .menu{position:relative;flex:none}
 .mbtn{padding:4px 12px;font-size:18px;line-height:1}
@@ -304,7 +307,7 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <h1 class="ttl">Zimná údržba · Mobis Slovakia</h1>
+  <h1 class="ttl" hidden>Zimná údržba · Mobis Slovakia</h1>
   <div class="upd" id="upd">Načítavam…</div>
   <div class="menu">
     <button class="btn mbtn" id="bMenu" aria-label="Menu" aria-expanded="false">⋮</button>
@@ -907,14 +910,15 @@ function findEvent(from){
     return {none:true,watch:w}; }
   if(from!==i0){ /* subsequent events: no watch logic */ }
   let end=on, gap=0; for(let i=on+1;i<cons.length;i++){ if(cons[i]&&cons[i].L>=2){end=i;gap=0} else if(++gap>4) break; }
+  { const P=D.ctx.pc||[], wet=i=>P[i]&&P[i].pA>=.5&&(P[i].mm||0)>=0.1; let g=0; for(let i=end+1;i<cons.length;i++){ if(wet(i)){end=i;g=0} else if(++g>2) break; } }
   let plow=-1; for(let i=on;i<=end;i++) if(cons[i].L===3){plow=i;break}
   let tsMin=99,snow=0,rain=0; const tags={};
   const PCe=D.ctx.pc||[]; for(let i=on;i<=end;i++){const c=cons[i], q=PCe[i]; tsMin=Math.min(tsMin,c.ts); snow+=q?q.cm:(c.snow||0); rain+=q?q.rr:(c.rain||0); tags[c.tag]=(tags[c.tag]||0)+1}
   const main=Object.entries(tags).sort((a,b)=>b[1]-a[1])[0][0];
   const kind=cons[on].tag;
   const snowy=/Snež|sneh/i.test(kind);
-  const lead=snowy?1:S.lead;
-  const startN=keyNum(keys[on])-lead*36e5;
+  const lead=0;
+  const startN=keyNum(keys[on]); // bez rezervy: skutočný nástup
   return {on,end,plow,tsMin,snow,rain,main,kind,lead,startN,snowy};
 }
 function nkey(n){const d=new Date(n); return d.toISOString().slice(0,16)}
@@ -944,7 +948,6 @@ function renderAction(){
   drawBar(ev.end);
   const durH=ev.end-ev.on+1;
   let h='';
-  h+=fact('Výjazd',ev.startN<=nowN?'ihneď':`${T(startK)} <small>· ${ev.lead} h pred nástupom</small>`);
   h+=fact('Nástup',`${T(keys[ev.on])} <small>· ${ev.kind.toLowerCase()}</small>`);
   h+=fact('Koniec',`~ ${T(keys[ev.end])} <small>· trvanie ${durH} h</small>`);
   const tot=[]; if(ev.snow>=0.1) tot.push(`sneh ${fmt(ev.snow)} cm`); if(ev.rain>=0.1) tot.push(`dážď ${fmt(ev.rain)} mm`); tot.push(`povrch min. ${fmt(ev.tsMin)} °C`);
@@ -959,7 +962,7 @@ function updCountdown(){
   const nowN=keyNum(localKey(new Date())); const d=ev.startN-nowN;
   if(d<=0){$('acCount').textContent=''; return}
   const h=Math.floor(d/36e5), m=Math.round((d%36e5)/6e4);
-  $('acCount').textContent=`Výjazd o ${h?h+' h ':''}${m} min`;
+  $('acCount').textContent=`Začiatok o ${h?h+' h ':''}${m} min`;
 }
 
 function renderSummary(){
