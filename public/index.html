@@ -239,6 +239,7 @@ table.h tr.nowrow td{box-shadow:inset 0 2px 0 var(--accent)}
 .assume li{margin-bottom:6px;break-inside:avoid}
 .err{background:var(--l3bg);color:var(--l3);border-radius:10px;padding:10px 12px;margin-top:12px;display:none;font-size:13px}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);max-width:520px;width:calc(100% - 32px);padding:20px}
+.nacam{background:rgba(255,255,255,.14);border:0;border-radius:10px;padding:1px 6px;margin-right:6px;font-size:13px;line-height:1.4;cursor:pointer;vertical-align:baseline}
 #naRows .nar{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}
 #naRows .nar b{font-size:13px}#naRows .nag{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
 #naRows .nag label{display:block;margin:0;font-size:11px;color:var(--muted)}#naRows .nag input{padding:4px 6px}
@@ -461,9 +462,8 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
 <dialog id="dlgNa">
   <h3 style="margin:0 0 6px">Netatmo zo snímky obrazovky</h3>
   <div class="note">Záloha pri výpadku Netatmo: urob snímku panela stanice na weathermap.netatmo.com (1 až 3 stanice) a vyber ich naraz z galérie. Aplikácia prečíta hodnoty, môžeš ich opraviť. Platia 60 min od merania.</div>
-  <label style="grid-template-columns:1fr">
-    <input type="file" id="naFiles" accept="image/*" multiple>
-  </label>
+  <input type="file" id="naFiles" accept="image/png,image/jpeg,image/webp" multiple hidden>
+  <button class="btn on" id="naPick" style="width:100%;margin:10px 0;padding:10px">🖼 Vybrať snímky z galérie</button>
   <div class="note" id="naStat"></div>
   <div id="naRows"></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
@@ -886,7 +886,9 @@ const NAF=[['t','Teplota °C'],['rh','Vlhkosť %'],['rain1h','Dážď 1 h mm'],[
 function naOK(){ if(!D||!D.na||!(D.na.n>0)) return null; return Date.now()-D.na.fetched<(D.na.manual?60:90)*60e3?D.na:null; }
 function naManual(){ try{ const j=JSON.parse(localStorage.getItem('zu_naman')||'null'); return j&&j.n>0&&Date.now()-j.fetched<60*60e3?j:null; }catch(e){ return null; } }
 function naParse(txt){
-  const T=txt.replace(/\u2212/g,'-'), num=s=>s==null?null:+String(s).replace(',','.');
+  // predpoveď na ďalšie dni (Thursday… 3°C) a všetko pod ňou ignoruj
+  const cut=txt.search(/\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Pondelok|Utorok|Streda|Štvrtok|Piatok|Sobota|Nedeľa|Pondělí|Úterý|Čtvrtek|Pátek)\b/i);
+  const T=(cut>0?txt.slice(0,cut):txt).replace(/\u2212/g,'-'), num=s=>s==null?null:+String(s).replace(',','.');
   const all=re=>[...T.matchAll(re)].map(m=>num(m[1]));
   let t=(T.match(/(-?\d{1,2}[.,]\d)\s*°/)||[])[1]; if(t==null) t=(T.match(/(-?\d{1,2})\s*°\s*C/)||[])[1];
   let rh=(T.match(/(\d{1,3})\s*%/)||[])[1];
@@ -912,10 +914,13 @@ function naRowsRender(){
 function naRowsRead(){ document.querySelectorAll('#naRows .nar').forEach(el=>{ const r=naRowsData[+el.dataset.i]; el.querySelectorAll('input').forEach(inp=>{ const v=inp.value.trim().replace(',','.'); r[inp.dataset.k]=v===''||isNaN(+v)?null:+v; }); }); }
 async function naOcr(files){
   const st=$('naStat'); st.textContent='Načítavam čítačku textu…';
-  try{ const T=await loadTess(); const w=await T.createWorker('eng');
+  try{ const T=await loadTess(); const w=await T.createWorker('eng'); await w.setParameters({tessedit_pageseg_mode:'3'});
     for(const [n,f] of [...files].entries()){ st.textContent=`Čítam snímku ${n+1} z ${files.length}…`;
       const a=naParse((await w.recognize(await naPrep(f))).data.text), b=naParse((await w.recognize(f)).data.text), r={name:'Snímka '+(naRowsData.length+1)};
-      for(const [k] of NAF) r[k]=a[k]??b[k]??null; naRowsData.push(r); naRowsRender(); }
+      for(const [k] of NAF) r[k]=a[k]??b[k]??null;
+      // čas merania: kedy bola snímka urobená (+ „pred X min“ z panela, ak je)
+      if(f.lastModified&&Date.now()-f.lastModified<6*3600e3) r.age=Math.max(0,Math.round((Date.now()-f.lastModified)/60e3))+(r.age||0);
+      naRowsData.push(r); naRowsRender(); }
     await w.terminate(); st.textContent='Hotovo. Skontroluj hodnoty (hlavne desatinné čiarky) a daj Použiť.';
   }catch(e){ st.textContent='Chyba: '+(e.message||e)+'. Hodnoty môžeš zadať ručne.'; }
 }
@@ -926,13 +931,20 @@ function naBuild(rows){
   const t=f('t'), rh=f('rh'); let td=null; if(t!=null&&rh){ const A=17.62,B=243.12,g=Math.log(rh/100)+A*t/(B+t); td=Math.round(B*g/(A-g)*10)/10; }
   return {manual:true,configured:true,fetched:now-Math.max(...ok.map(o=>o.age))*60e3,n:ok.length,t,rh:rh!=null?Math.round(rh):null,td,rain1h:f('rain1h'),rain24h:f('rain24h'),nRain:ok.filter(o=>o.rain1h!=null).length,p:f('p'),wind:f('wind'),gust:f('gust'),stations:st,found:st.length};
 }
+$('hSub').addEventListener('click',e=>{ if(e.target.closest('.nacam')) $('bNaShot').click(); });
 $('bNaShot').onclick=()=>{ const m=naManual(); naRowsData=m?m.stations.map(o=>({name:o.id,t:o.t,rh:o.rh,rain1h:o.rain1h,rain24h:o.rain24h,p:o.p,wind:o.wind,gust:o.gust,age:Math.round((Date.now()-o.ts*1e3)/60e3)})):[]; $('naStat').textContent=''; $('naFiles').value=''; naRowsRender(); $('dlgNa').showModal(); };
+$('naPick').onclick=()=>$('naFiles').click();
 $('naFiles').onchange=e=>{ naRowsRead(); if(e.target.files.length) naOcr(e.target.files); };
 $('naAdd').onclick=()=>{ naRowsRead(); naRowsData.push({name:'Stanica '+(naRowsData.length+1)}); naRowsRender(); };
 $('naRows').onclick=e=>{ const d=e.target.dataset.del; if(d!=null){ naRowsRead(); naRowsData.splice(+d,1); naRowsRender(); } };
 $('naClr').onclick=()=>{ naRowsData=[]; localStorage.removeItem('zu_naman'); if(D&&D.na&&D.na.manual){ D.na=null; if(D.ctx) render(); } naRowsRender(); $('naStat').textContent='Údaje zo snímok vymazané.'; };
 $('naCancel').onclick=()=>$('dlgNa').close();
+let naWarned='';
 $('naSave').onclick=()=>{ naRowsRead(); const m=naBuild(naRowsData); if(!m){ $('naStat').textContent='Zadaj aspoň teplotu jednej stanice.'; return; }
+  // kontrola zmysluplnosti (zima): nezvyčajné hodnoty treba potvrdiť druhým stlačením
+  const bad=naRowsData.map((r,i)=>[i,r]).filter(([i,r])=>(r.t!=null&&(r.t>25||r.t<-30))||(r.rh!=null&&r.rh<30)||(r.p!=null&&(r.p<940||r.p>1060)));
+  document.querySelectorAll('#naRows .nar').forEach(el=>el.style.borderColor=bad.some(([i])=>i===+el.dataset.i)?'#ef4444':'');
+  const sig=JSON.stringify(naRowsData); if(bad.length&&naWarned!==sig){ naWarned=sig; $('naStat').innerHTML='<b style="color:#f87171">Niektoré hodnoty vyzerajú nezvyčajne (červený rámik) – skontroluj desatinné čiarky. Ak sú správne, stlač Použiť znova.</b>'; return; }
   if(Date.now()-m.fetched>=60*60e3){ $('naStat').textContent='Meranie je staršie ako 60 min, nepoužijem ho.'; return; }
   localStorage.setItem('zu_naman',JSON.stringify(m)); if(D&&!(D.na&&!D.na.manual&&naOK())){ D.na=m; if(D.ctx) render(); } $('dlgNa').close(); };
 async function loadMetar(){ if(!/^https?:$/.test(location.protocol)) return;
@@ -1007,7 +1019,7 @@ function renderNow(){
   $('cStatus').classList.toggle('nodet',S.nowDet!=='1');
   { const dk=nowK.slice(0,10); let mx=-99,mn=99; for(const x of b){ if(x.k.slice(0,10)===dk&&x.t2!=null){ mx=Math.max(mx,x.t2); mn=Math.min(mn,x.t2); } }
     $('hT').textContent=(t2==null?'–':fmt(t2))+'°'; $('hTx').textContent='';
-    $('hSub').innerHTML=`Povrch ${fmt(cur.ts)} °C · rosný bod ${fmt(td)} °C${rhN!=null?' · vlhkosť '+rhN+' %':''}<br>Sneh túto hodinu ${fmt(D.ctx.pc&&D.ctx.pc[i0]?D.ctx.pc[i0].cm:(cur.snow||0))} cm${mx>-99?` · ↑${fmt(Math.max(mx,t2??mx))}° / ↓${fmt(Math.min(mn,t2??mn))}°`:''}<br>${fullDay(nowK)}, ${hh(nowK)}<br><span class="hsrc">${NA?NA.manual?`Vzduch: Netatmo zo snímky (${NA.n} st., meranie ${hh(localKey(new Date(NA.fetched)))}, platí do ${hh(localKey(new Date(NA.fetched+60*60e3)))})${NA.rain1h!=null?` · zrážkomer ${fmt(NA.rain1h)} mm/h`:''}${NA.p!=null?` · tlak ${Math.round(NA.p)} hPa`:''}`:`Vzduch: Netatmo${NA.stale?' (posledné meranie, Netatmo dočasne nedostupné)':''}, priemer ${NA.n} z ${(NA.stations||[]).length||NA.found||NA.n} staníc do 3 km${(()=>{const u=(NA.stations||[]).filter(o=>o.used&&o.t!=null).map(o=>o.t); return u.length>1?` (${fmt(Math.min(...u))} až ${fmt(Math.max(...u))} °C)`:''})()}${NA.rain1h!=null?` · zrážkomer ${fmt(NA.rain1h)} mm/h${NA.rain24h!=null?', 24 h '+fmt(NA.rain24h)+' mm':''}`:''}${NA.p!=null?` · tlak ${Math.round(NA.p)} hPa`:''}${NA.gust!=null?` · nárazy ${Math.round(NA.gust)} km/h`:''}`:`Vzduch: model ${cur.src==='aladin'?'SHMÚ ALADIN':'Open-Meteo'} – Netatmo dočasne nedostupné${NAERR?' ('+NAERR+')':''}`}</span>`;
+    $('hSub').innerHTML=`Povrch ${fmt(cur.ts)} °C · rosný bod ${fmt(td)} °C${rhN!=null?' · vlhkosť '+rhN+' %':''}<br>Sneh túto hodinu ${fmt(D.ctx.pc&&D.ctx.pc[i0]?D.ctx.pc[i0].cm:(cur.snow||0))} cm${mx>-99?` · ↑${fmt(Math.max(mx,t2??mx))}° / ↓${fmt(Math.min(mn,t2??mn))}°`:''}<br>${fullDay(nowK)}, ${hh(nowK)}<br><span class="hsrc"><button class="nacam" title="Netatmo zo snímky" aria-label="Netatmo zo snímky">📷</button>${NA?NA.manual?`Vzduch: Netatmo zo snímky (${NA.n} st., meranie ${hh(localKey(new Date(NA.fetched)))}, platí do ${hh(localKey(new Date(NA.fetched+60*60e3)))})${NA.rain1h!=null?` · zrážkomer ${fmt(NA.rain1h)} mm/h`:''}${NA.p!=null?` · tlak ${Math.round(NA.p)} hPa`:''}`:`Vzduch: Netatmo${NA.stale?' (posledné meranie, Netatmo dočasne nedostupné)':''}, priemer ${NA.n} z ${(NA.stations||[]).length||NA.found||NA.n} staníc do 3 km${(()=>{const u=(NA.stations||[]).filter(o=>o.used&&o.t!=null).map(o=>o.t); return u.length>1?` (${fmt(Math.min(...u))} až ${fmt(Math.max(...u))} °C)`:''})()}${NA.rain1h!=null?` · zrážkomer ${fmt(NA.rain1h)} mm/h${NA.rain24h!=null?', 24 h '+fmt(NA.rain24h)+' mm':''}`:''}${NA.p!=null?` · tlak ${Math.round(NA.p)} hPa`:''}${NA.gust!=null?` · nárazy ${Math.round(NA.gust)} km/h`:''}`:`Vzduch: model ${cur.src==='aladin'?'SHMÚ ALADIN':'Open-Meteo'} – Netatmo dočasne nedostupné${NAERR?' ('+NAERR+')':''}`}</span>`;
     $('hDet').innerHTML=S.nowDet==='1'?$('stWhy').innerHTML:''; }
   document.title=(c.L>=2?'⚠ ':'')+LVL[c.L].s+' · Zimná údržba';
 }
