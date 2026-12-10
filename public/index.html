@@ -715,7 +715,10 @@ function naCorrect(ser,NA,nowK){
     info[k]=Math.round(b*10)/10;
     out[k]=a.map((h,i)=>{ const dh=i-i0; if(!h||h.missing||h.t2==null||dh<0||dh>=6) return h; const w=1-dh/6;
       const t2=h.t2+b*w, td=h.td!=null?Math.min(t2,h.td+bd*w):h.td, rh=td!=null?Math.min(100,100*es(td)/es(t2)):h.rh;
-      return Object.assign({},h,{t2,td,rh,ts:h.ts!=null?h.ts+b*w*0.7:h.ts,cor:b*w}); });
+      const o=Object.assign({},h,{t2,td,rh,ts:h.ts!=null?h.ts+b*w*0.7:h.ts,cor:b*w});
+      // zrážkomer Netatmo práve meria zrážky → aktuálna hodina musí mať aspoň toľko (dážď/sneh podľa teploty)
+      if(dh===0&&NA.rain1h!=null&&NA.rain1h>=0.2&&(o.pr||0)<NA.rain1h){ o.pr=NA.rain1h; if(t2<=0.5) o.snow=Math.max(o.snow||0,Math.round(NA.rain1h*0.7*10)/10); else o.rain=Math.max(o.rain||0,NA.rain1h); o.meas=1; }
+      return o; });
   }
   out._cor=info; return out;
 }
@@ -929,7 +932,7 @@ function renderNow(){
   $('cStatus').classList.toggle('nodet',S.nowDet!=='1');
   { const dk=nowK.slice(0,10); let mx=-99,mn=99; for(const x of b){ if(x.k.slice(0,10)===dk&&x.t2!=null){ mx=Math.max(mx,x.t2); mn=Math.min(mn,x.t2); } }
     $('hT').textContent=(t2==null?'–':fmt(t2))+'°'; $('hTx').textContent='';
-    $('hSub').innerHTML=`Povrch ${fmt(cur.ts)} °C · rosný bod ${fmt(td)} °C${rhN!=null?' · vlhkosť '+rhN+' %':''}<br>Sneh túto hodinu ${fmt(D.ctx.pc&&D.ctx.pc[i0]?D.ctx.pc[i0].cm:(cur.snow||0))} cm${mx>-99?` · ↑${fmt(Math.max(mx,t2??mx))}° / ↓${fmt(Math.min(mn,t2??mn))}°`:''}<br>${fullDay(nowK)}, ${hh(nowK)}<br><span class="hsrc">${NA?`Vzduch: Netatmo${NA.stale?' (posledné meranie, Netatmo dočasne nedostupné)':''}, priemer ${NA.n} z ${(NA.stations||[]).length||NA.found||NA.n} staníc do 3 km${(()=>{const u=(NA.stations||[]).filter(o=>o.used&&o.t!=null).map(o=>o.t); return u.length>1?` (${fmt(Math.min(...u))} až ${fmt(Math.max(...u))} °C)`:''})()}${NA.rain1h!=null?` · zrážkomer ${fmt(NA.rain1h)} mm/h`:''}`:`Vzduch: model ${cur.src==='aladin'?'SHMÚ ALADIN':'Open-Meteo'} – Netatmo dočasne nedostupné${NAERR?' ('+NAERR+')':''}`}</span>`;
+    $('hSub').innerHTML=`Povrch ${fmt(cur.ts)} °C · rosný bod ${fmt(td)} °C${rhN!=null?' · vlhkosť '+rhN+' %':''}<br>Sneh túto hodinu ${fmt(D.ctx.pc&&D.ctx.pc[i0]?D.ctx.pc[i0].cm:(cur.snow||0))} cm${mx>-99?` · ↑${fmt(Math.max(mx,t2??mx))}° / ↓${fmt(Math.min(mn,t2??mn))}°`:''}<br>${fullDay(nowK)}, ${hh(nowK)}<br><span class="hsrc">${NA?`Vzduch: Netatmo${NA.stale?' (posledné meranie, Netatmo dočasne nedostupné)':''}, priemer ${NA.n} z ${(NA.stations||[]).length||NA.found||NA.n} staníc do 3 km${(()=>{const u=(NA.stations||[]).filter(o=>o.used&&o.t!=null).map(o=>o.t); return u.length>1?` (${fmt(Math.min(...u))} až ${fmt(Math.max(...u))} °C)`:''})()}${NA.rain1h!=null?` · zrážkomer ${fmt(NA.rain1h)} mm/h${NA.rain24h!=null?', 24 h '+fmt(NA.rain24h)+' mm':''}`:''}${NA.p!=null?` · tlak ${Math.round(NA.p)} hPa`:''}${NA.gust!=null?` · nárazy ${Math.round(NA.gust)} km/h`:''}`:`Vzduch: model ${cur.src==='aladin'?'SHMÚ ALADIN':'Open-Meteo'} – Netatmo dočasne nedostupné${NAERR?' ('+NAERR+')':''}`}</span>`;
     $('hDet').innerHTML=S.nowDet==='1'?$('stWhy').innerHTML:''; }
   document.title=(c.L>=2?'⚠ ':'')+LVL[c.L].s+' · Zimná údržba';
 }

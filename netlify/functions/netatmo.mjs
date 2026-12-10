@@ -72,11 +72,12 @@ export default async (req) => {
     const now = Date.now() / 1000, list = [];
     for (const s of j.body || []) {
       const l = s.place && s.place.location;
-      const o = { id: s._id, alt: s.place && s.place.altitude, km: l ? Math.round(km(l[1], l[0]) * 10) / 10 : null, pin: STATIONS.includes(String(s._id).toLowerCase()), t: null, rh: null, ts: null, rain1h: null, rain24h: null };
+      const o = { id: s._id, alt: s.place && s.place.altitude, km: l ? Math.round(km(l[1], l[0]) * 10) / 10 : null, pin: STATIONS.includes(String(s._id).toLowerCase()), t: null, rh: null, ts: null, p: null, rain1h: null, rain24h: null, wind: null, gust: null };
       for (const m of Object.values(s.measures || {})) {
-        if (m.type && m.res) { const ti = m.type.indexOf('temperature'), hi = m.type.indexOf('humidity');
-          for (const [ts, v] of Object.entries(m.res)) { if (ti >= 0 && v[ti] != null) { o.t = v[ti]; o.ts = +ts; } if (hi >= 0 && v[hi] != null) o.rh = v[hi]; } }
+        if (m.type && m.res) { const ti = m.type.indexOf('temperature'), hi = m.type.indexOf('humidity'), pi = m.type.indexOf('pressure');
+          for (const [ts, v] of Object.entries(m.res)) { if (ti >= 0 && v[ti] != null) { o.t = v[ti]; o.ts = +ts; } if (hi >= 0 && v[hi] != null) o.rh = v[hi]; if (pi >= 0 && v[pi] != null) o.p = v[pi]; } }
         if (m.rain_60min != null) { o.rain1h = m.rain_60min; o.rain24h = m.rain_24h; }
+        if (m.wind_strength != null) { o.wind = m.wind_strength; o.gust = m.gust_strength ?? null; }
       }
       o.age = o.ts ? Math.round((now - o.ts) / 60) : null;
       list.push(o);
@@ -88,9 +89,11 @@ export default async (req) => {
     for (const o of list) o.used = ok.includes(o);
     const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 : null;
     const t = avg(ok.map(o => o.t)), rhs = ok.filter(o => o.rh != null).map(o => o.rh), rh = rhs.length ? Math.round(avg(rhs)) : null;
-    const rain = list.filter(o => o.rain1h != null);
+    const rain = list.filter(o => o.rain1h != null && (o.age == null || o.age <= 60) && o.rain1h >= 0 && o.rain1h < 80);
+    const pick = f => avg(ok.length ? ok.filter(o => o[f] != null).map(o => o[f]) : []);
     const out = { configured: true, fetched: Date.now(), n: ok.length, t, rh, td: t != null && rh ? Math.round(dew(t, rh) * 10) / 10 : null,
-      rain1h: rain.length ? avg(rain.map(o => o.rain1h)) : null, stations: list, found: list.length };
+      rain1h: rain.length ? avg(rain.map(o => o.rain1h)) : null, rain24h: rain.length ? avg(rain.filter(o => o.rain24h != null).map(o => o.rain24h)) : null, nRain: rain.length,
+      p: pick('p'), wind: avg(list.filter(o => o.wind != null).map(o => o.wind)), gust: avg(list.filter(o => o.gust != null).map(o => o.gust)), stations: list, found: list.length };
     if (diag) out.diag = log;
     await st.setJSON('data', out);
     return json(out);

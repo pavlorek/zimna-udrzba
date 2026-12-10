@@ -208,7 +208,10 @@ function naCorrect(ser,NA,nowK){
     info[k]=Math.round(b*10)/10;
     out[k]=a.map((h,i)=>{ const dh=i-i0; if(!h||h.missing||h.t2==null||dh<0||dh>=6) return h; const w=1-dh/6;
       const t2=h.t2+b*w, td=h.td!=null?Math.min(t2,h.td+bd*w):h.td, rh=td!=null?Math.min(100,100*es(td)/es(t2)):h.rh;
-      return Object.assign({},h,{t2,td,rh,ts:h.ts!=null?h.ts+b*w*0.7:h.ts,cor:b*w}); });
+      const o=Object.assign({},h,{t2,td,rh,ts:h.ts!=null?h.ts+b*w*0.7:h.ts,cor:b*w});
+      // zrážkomer Netatmo práve meria zrážky → aktuálna hodina musí mať aspoň toľko (dážď/sneh podľa teploty)
+      if(dh===0&&NA.rain1h!=null&&NA.rain1h>=0.2&&(o.pr||0)<NA.rain1h){ o.pr=NA.rain1h; if(t2<=0.5) o.snow=Math.max(o.snow||0,Math.round(NA.rain1h*0.7*10)/10); else o.rain=Math.max(o.rain||0,NA.rain1h); o.meas=1; }
+      return o; });
   }
   out._cor=info; return out;
 }
