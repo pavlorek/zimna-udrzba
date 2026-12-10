@@ -1,9 +1,11 @@
-// /api/netatmo – priemer 3 verejných staníc Netatmo pri areáli (teplota, vlhkosť, rosný bod, zrážky)
+// /api/netatmo – priemer verejných staníc Netatmo do 3 km od areálu + pevne zvolené stanice (teplota, vlhkosť, rosný bod, zrážky)
 // Prihlasovacie údaje sú LEN v premenných prostredia Netlify (NETATMO_CLIENT_ID, NETATMO_CLIENT_SECRET,
 // NETATMO_REFRESH_TOKEN). Netatmo pri obnove vydáva nový refresh token – ukladá sa do Netlify Blobs.
 import { getStore } from '@netlify/blobs';
 
-const STATIONS = ['70:ee:50:71:33:6c', '70:ee:50:19:3a:40', '70:ee:50:19:cd:e4'];
+const STATIONS = ['70:ee:50:71:33:6c', '70:ee:50:19:3a:40', '70:ee:50:19:cd:e4', '70:ee:50:a5:99:e2'];  // vždy zahrnúť
+const RADIUS_KM = 3;
+const km = (la, lo) => Math.hypot((la - LAT) * 111.2, (lo - LON) * 111.2 * Math.cos(LAT * Math.PI / 180));
 const LAT = 49.2123, LON = 18.8343;
 const BOX = { lat_ne: 49.32, lon_ne: 19.00, lat_sw: 49.10, lon_sw: 18.66 };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -36,37 +38,41 @@ export default async (req) => {
     if (e0 && Date.now() - e0.at < 3 * 60e3 && !diag) throw new Error(e0.msg);
     const tok = await token(st);
     if (!tok) return json({ configured: false });
-    // Netatmo pri veľkej oblasti často vracia 503 → najprv malé okno okolo staníc/areálu, až potom väčšie
+    // okno ~3 km okolo areálu; väčšie okno len ak chýba niektorá pevne zvolená stanica
     const locs = (await st.get('locs', { type: 'json' }).catch(() => null)) || [];
-    const box = (la0, la1, lo0, lo1) => ({ lat_sw: la0, lat_ne: la1, lon_sw: lo0, lon_ne: lo1 });
-    const boxes = [];
-    if (locs.length) boxes.push(box(Math.min(...locs.map(l => l[1])) - .01, Math.max(...locs.map(l => l[1])) + .01, Math.min(...locs.map(l => l[0])) - .01, Math.max(...locs.map(l => l[0])) + .01));
-    boxes.push(box(LAT - .05, LAT + .05, LON - .07, LON + .07), box(LAT - .12, LAT + .12, LON - .17, LON + .17), BOX);
+    const box = (la0, la1, lo0, lo1) => ({ lat_sw: +la0.toFixed(4), lat_ne: +la1.toFixed(4), lon_sw: +lo0.toFixed(4), lon_ne: +lo1.toFixed(4) });
+    const dLa = RADIUS_KM / 111.2, dLo = RADIUS_KM / (111.2 * Math.cos(LAT * Math.PI / 180));
+    const near = box(LAT - dLa, LAT + dLa, LON - dLo, LON + dLo);
+    const far = locs.length ? box(Math.min(LAT - dLa, ...locs.map(l => l[1])) - .01, Math.max(LAT + dLa, ...locs.map(l => l[1])) + .01, Math.min(LON - dLo, ...locs.map(l => l[0])) - .01, Math.max(LON + dLo, ...locs.map(l => l[0])) + .01)
+      : box(LAT - .12, LAT + .12, LON - .17, LON + .17);
     const t0 = Date.now(), body = new Map(); let lastErr = '';
-    // varianty dotazu: iný server (app.netatmo.net používa aj web mapa) a required_data – pri výpadku jednej cesty skús ďalšiu
+    const keep = s => { const id = String(s._id).toLowerCase(), l = s.place && s.place.location; return STATIONS.includes(id) || (l && km(l[1], l[0]) <= RADIUS_KM); };
+    // varianty dotazu: iný server (app.netatmo.net) a required_data – pri výpadku jednej cesty skús ďalšiu
     const tries = [];
-    for (const b of boxes.slice(0, 2)) for (const v of [['api.netatmo.com', {}], ['app.netatmo.net', {}], ['api.netatmo.com', { required_data: 'temperature' }]]) tries.push([v[0], { ...b, ...v[1] }]);
-    tries.push(['api.netatmo.com', boxes[boxes.length - 1]]);
-    for (const [host, b] of tries) {
+    for (const b of [near, far]) for (const v of [['api.netatmo.com', {}], ['app.netatmo.net', {}], ['api.netatmo.com', { required_data: 'temperature' }]]) tries.push([v[0], { ...b, ...v[1] }, b === far]);
+    let nearOk = false;
+    for (const [host, b, isFar] of tries) {
       if (Date.now() - t0 > 8000) break;    // Netlify funkcia má limit 10 s
+      if (!isFar && nearOk) continue;
+      if (isFar && nearOk && STATIONS.every(id => body.has(id))) break;
       try {
         const r = await fetch(`https://${host}/api/getpublicdata?` + new URLSearchParams({ ...b, filter: 'false' }), { headers: { authorization: 'Bearer ' + tok }, signal: AbortSignal.timeout(2500) });
         const j = await r.json().catch(() => ({}));
         log.push({ host, w: +(b.lon_ne - b.lon_sw).toFixed(2), rd: b.required_data || '', st: r.status, n: (j.body || []).length, err: j.error && j.error.message });
         if (!r.ok) { lastErr = 'Netatmo ' + (j.error && j.error.message || r.status); continue; }
-        for (const s of j.body || []) if (STATIONS.includes(String(s._id).toLowerCase())) body.set(String(s._id).toLowerCase(), s);
-        if (body.size >= STATIONS.length) break;
+        for (const s of j.body || []) if (keep(s)) body.set(String(s._id).toLowerCase(), s);
+        if (!isFar) nearOk = true; else break;
       } catch (e) { lastErr = 'Netatmo ' + (e.name === 'TimeoutError' ? 'neodpovedá' : e.message); log.push({ host, err: lastErr }); }
     }
     if (!body.size && diag) return json({ diag: log });
     if (!body.size) { const msg = lastErr || 'Netatmo: stanice sa nenašli'; await st.setJSON('err', { at: Date.now(), msg }).catch(() => {}); throw new Error(msg); }
-    const nl = [...body.values()].map(s => s.place && s.place.location).filter(Boolean);
+    const nl = [...body.values()].filter(s => STATIONS.includes(String(s._id).toLowerCase())).map(s => s.place && s.place.location).filter(Boolean);
     if (nl.length) await st.setJSON('locs', nl).catch(() => {});
     const j = { body: [...body.values()] };
     const now = Date.now() / 1000, list = [];
     for (const s of j.body || []) {
-      if (!STATIONS.includes(String(s._id).toLowerCase())) continue;
-      const o = { id: s._id, alt: s.place && s.place.altitude, t: null, rh: null, ts: null, rain1h: null, rain24h: null };
+      const l = s.place && s.place.location;
+      const o = { id: s._id, alt: s.place && s.place.altitude, km: l ? Math.round(km(l[1], l[0]) * 10) / 10 : null, pin: STATIONS.includes(String(s._id).toLowerCase()), t: null, rh: null, ts: null, rain1h: null, rain24h: null };
       for (const m of Object.values(s.measures || {})) {
         if (m.type && m.res) { const ti = m.type.indexOf('temperature'), hi = m.type.indexOf('humidity');
           for (const [ts, v] of Object.entries(m.res)) { if (ti >= 0 && v[ti] != null) { o.t = v[ti]; o.ts = +ts; } if (hi >= 0 && v[hi] != null) o.rh = v[hi]; } }
@@ -75,6 +81,7 @@ export default async (req) => {
       o.age = o.ts ? Math.round((now - o.ts) / 60) : null;
       list.push(o);
     }
+    list.sort((a, b) => (a.km ?? 99) - (b.km ?? 99));
     // filtre: staré dáta (> 60 min), nezmyselné hodnoty, odľahlá stanica (> 2 °C od mediánu, napr. na slnku)
     let ok = list.filter(o => o.t != null && o.age != null && o.age <= 60 && o.t > -40 && o.t < 45);
     if (ok.length >= 3) { const med = ok.map(o => o.t).sort((a, b) => a - b)[Math.floor(ok.length / 2)]; ok = ok.filter(o => Math.abs(o.t - med) <= 2); }
