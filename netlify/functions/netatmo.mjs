@@ -4,6 +4,7 @@
 import { getStore } from '@netlify/blobs';
 
 const STATIONS = ['70:ee:50:71:33:6c', '70:ee:50:19:3a:40', '70:ee:50:19:cd:e4', '70:ee:50:a5:99:e2'];  // vždy zahrnúť
+const EXCLUDE = ['70:ee:50:19:d0:da', '70:ee:50:71:28:30'];  // Noro vyradil (Mojš pri nádrži, pri Kii – príliš ďaleko)
 // oblasť vyznačená Norom na mape (Kia – Nededza – Gbeľany – R583 pri Varíne – Mojš – breh nádrže), [lon, lat]
 const AREA = [[18.7979,49.2259],[18.8022,49.2264],[18.8066,49.2264],[18.811,49.2255],[18.8153,49.2238],[18.8197,49.223],[18.8254,49.2226],[18.8306,49.2247],[18.8342,49.2246],[18.8408,49.2228],[18.8473,49.2206],[18.852,49.2183],[18.8546,49.2152],[18.8566,49.2119],[18.8557,49.2081],[18.8542,49.2043],[18.851,49.2014],[18.8459,49.199],[18.8386,49.1971],[18.8313,49.1955],[18.8241,49.1946],[18.819,49.1943],[18.8132,49.1948],[18.8102,49.1959],[18.8081,49.1981],[18.8059,49.2005],[18.8022,49.2038],[18.7979,49.2066],[18.7921,49.2085],[18.7899,49.21],[18.7897,49.2128],[18.7921,49.2142],[18.7943,49.2149],[18.7957,49.2176],[18.7968,49.2214],[18.7974,49.2242]];
 const inArea = (lo, la) => { let c = false; for (let i = 0, j = AREA.length - 1; i < AREA.length; j = i++) { const [xi, yi] = AREA[i], [xj, yj] = AREA[j]; if ((yi > la) !== (yj > la) && lo < (xj - xi) * (la - yi) / (yj - yi) + xi) c = !c; } return c; };
@@ -48,7 +49,7 @@ export default async (req) => {
     const far = locs.length ? box(Math.min(near.lat_sw, ...locs.map(l => l[1])) - .01, Math.max(near.lat_ne, ...locs.map(l => l[1])) + .01, Math.min(near.lon_sw, ...locs.map(l => l[0])) - .01, Math.max(near.lon_ne, ...locs.map(l => l[0])) + .01)
       : box(LAT - .12, LAT + .12, LON - .17, LON + .17);
     const t0 = Date.now(), body = new Map(); let lastErr = '';
-    const keep = s => { const id = String(s._id).toLowerCase(), l = s.place && s.place.location; return STATIONS.includes(id) || (l && inArea(l[0], l[1])); };
+    const keep = s => { const id = String(s._id).toLowerCase(), l = s.place && s.place.location; if (EXCLUDE.includes(id)) return false; return STATIONS.includes(id) || (l && inArea(l[0], l[1])); };
     // varianty dotazu: iný server (app.netatmo.net) a required_data – pri výpadku jednej cesty skús ďalšiu
     const tries = [];
     for (const b of [near, far]) for (const v of [['api.netatmo.com', {}], ['app.netatmo.net', {}], ['api.netatmo.com', { required_data: 'temperature' }]]) tries.push([v[0], { ...b, ...v[1] }, b === far]);
