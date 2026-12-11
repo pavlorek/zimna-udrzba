@@ -241,6 +241,31 @@ table.h tr.nowrow td{box-shadow:inset 0 2px 0 var(--accent)}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);max-width:520px;width:calc(100% - 32px);padding:20px}
 .nacam{position:relative;display:inline-block;width:10px;height:10px;padding:0;margin:0 8px 0 2px;border:0;border-radius:50%;background:rgba(160,170,185,.75);cursor:pointer;vertical-align:middle}
 .nacam::after{content:'';position:absolute;inset:-14px}
+.nacam.ok{background:#34c759}.nacam.bad{background:#ff453a}.nacam{margin:0 0 0 8px;box-shadow:0 0 0 1.5px rgba(255,255,255,.55)}
+#hero .hsrc{display:none}#hero.srcon .hsrc{display:block}
+.hsrc .nashot{background:none;border:0;padding:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}
+@media(max-width:700px){
+ #hero{padding:calc(6px + env(safe-area-inset-top,0px)) 4px 8px}
+ #hero .hloc{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #hero .upd{font-size:11px}
+ #fMain .gfull{display:none}
+ #hero .htmp{font-size:clamp(52px,8.5vh,72px);margin:4px 0 4px}
+ #hero .hsub{font-size:13px;line-height:1.38}
+ .cards{gap:10px;margin-top:4px}
+ .card{padding:12px 14px}
+ .card h2{margin-bottom:6px}
+ .action .when{font-size:25px}
+ .abar{margin:8px 0 2px;height:12px}
+ .afacts{margin-top:8px;gap:3px 12px;font-size:13px}
+ .anext{margin-top:6px;gap:2px}
+ body.fx .fold>summary,.fold>summary{padding:12px 14px}
+ #fMain>summary{padding-bottom:4px!important}
+ #fMain .fbody{padding-top:0}
+ #fMain #chRange{margin-bottom:2px!important}
+ #fMain #chRange .btn{padding:4px 10px}
+ #fMain .zhint{min-height:0}
+}
+@media(max-width:700px) and (max-height:760px){#fMain .zhint{display:none} #hero .htmp{font-size:52px;margin:2px 0}}
 #naRows .nar{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}
 #naRows .nar b{font-size:13px}#naRows .nag{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
 #naRows .nag label{display:block;margin:0;font-size:11px;color:var(--muted)}#naRows .nag input{padding:4px 6px}
@@ -427,7 +452,7 @@ dialog input,dialog select{font:inherit;padding:6px 8px;border-radius:8px;border
     <div class="fbody" id="sumHostM"></div>
   </details>
   <details class="card fold nofold" id="fMain" open>
-    <summary><span>Graf: teplota vzduchu, povrchu, rosný bod a zrážky</span><span class="chev">▾</span></summary>
+    <summary><span>Graf<span class="gfull">: teplota vzduchu, povrchu, rosný bod a zrážky</span></span><span class="chev">▾</span></summary>
     <div class="fbody">
       <div class="tabs" id="chRange" style="justify-content:flex-end;margin-bottom:6px"><button class="btn" id="bLeg" title="Zobraziť legendu a popis grafu">Legenda</button><button class="btn" id="bTip" title="Zobrazovať hodnoty po ťuknutí na graf">ⓘ Info</button><button class="btn on" data-h="48">48 h</button><button class="btn" data-h="72">72 h</button></div>
       <div class="zhint" id="zhMain"></div>
@@ -853,6 +878,16 @@ function ensSnowProb(E,startKey,hours,thr){
 }
 
 /* ---------- state ---------- */
+// mobil: graf doplní zvyšok prvej obrazovky (hlavička + Najbližší zásah + Graf bez posúvania)
+function fitChart(){ const box=document.querySelector('#fMain .chartbox'); if(!box) return;
+  if(innerWidth>700||!$('fMain').open){ box.style.height=''; return; }
+  if(scrollY>40&&box.style.height) return; // pri posúvaní (skrývanie lišty prehliadača) graf neskáče
+  const card=$('fMain'), top=box.getBoundingClientRect().top+scrollY, below=card.getBoundingClientRect().bottom-box.getBoundingClientRect().bottom;
+  const avail=Math.round(innerHeight-top-below-6);
+  const h=(avail>=150?Math.min(avail,440):300)+'px'; if(box.style.height!==h) box.style.height=h; }
+var fitT=0; function fitSoon(){ clearTimeout(fitT); fitT=setTimeout(fitChart,120); }
+addEventListener('resize',fitSoon); addEventListener('orientationchange',fitSoon); if(document.fonts) document.fonts.ready.then(fitSoon);
+if(window.ResizeObserver) new ResizeObserver(fitSoon).observe(document.body);
 let D=null, charts={}, rangeH=48, timer=null, nextAt=0;
 
 async function refresh(){
@@ -943,7 +978,8 @@ function naBuild(rows){
   const t=f('t'), rh=f('rh'); let td=null; if(t!=null&&rh){ const A=17.62,B=243.12,g=Math.log(rh/100)+A*t/(B+t); td=Math.round(B*g/(A-g)*10)/10; }
   return {manual:true,configured:true,fetched:now-Math.max(...ok.map(o=>o.age))*60e3,n:ok.length,t,rh:rh!=null?Math.round(rh):null,td,rain1h:f('rain1h'),rain24h:f('rain24h'),nRain:ok.filter(o=>o.rain1h!=null).length,p:f('p'),wind:f('wind'),gust:f('gust'),stations:st,found:st.length};
 }
-$('hSub').addEventListener('click',e=>{ if(e.target.closest('.nacam')) $('bNaShot').click(); });
+$('hSub').addEventListener('click',e=>{ if(e.target.closest('.nacam')){ $('hero').classList.toggle('srcon'); fitChart(); } else if(e.target.closest('.nashot')) $('bNaShot').click(); });
+
 $('bNaShot').onclick=()=>{ const m=naManual(); naRowsData=m?m.stations.map(o=>({name:o.id,t:o.t,rh:o.rh,rain1h:o.rain1h,rain24h:o.rain24h,p:o.p,wind:o.wind,gust:o.gust,age:Math.round((Date.now()-o.ts*1e3)/60e3)})):[]; $('naStat').textContent=''; $('naFiles').value=''; naRowsRender(); $('dlgNa').showModal(); };
 $('naPick').onclick=()=>$('naFiles').click();
 $('naFiles').onchange=e=>{ naRowsRead(); if(e.target.files.length) naOcr(e.target.files); };
@@ -983,7 +1019,7 @@ setInterval(()=>{ if(!D) return; const m=Math.max(0,Math.round((nextAt-Date.now(
 document.addEventListener('visibilitychange',()=>{ if(document.hidden||!D) return; if(Date.now()-D.fetched>10*60e3) refresh(); else if(!D.na||Date.now()-D.na.fetched>5*60e3) loadNetatmo(); });
 
 /* ---------- render ---------- */
-function render(){
+function render(){ setTimeout(fitSoon,0);
   if(D.series!==D.cor) D.raw=D.series;
   const NAc=naOK();
   D.series=D.cor=naCorrect(D.raw,NAc,localKey(new Date()));
@@ -1031,7 +1067,7 @@ function renderNow(){
   $('cStatus').classList.toggle('nodet',S.nowDet!=='1');
   { const dk=nowK.slice(0,10); let mx=-99,mn=99; for(const x of b){ if(x.k.slice(0,10)===dk&&x.t2!=null){ mx=Math.max(mx,x.t2); mn=Math.min(mn,x.t2); } }
     $('hT').textContent=(t2==null?'–':fmt(t2))+'°'; $('hTx').textContent='';
-    $('hSub').innerHTML=`Povrch ${fmt(cur.ts)} °C · rosný bod ${fmt(td)} °C${rhN!=null?' · vlhkosť '+rhN+' %':''}<br>Sneh túto hodinu ${fmt(D.ctx.pc&&D.ctx.pc[i0]?D.ctx.pc[i0].cm:(cur.snow||0))} cm${mx>-99?` · ↑${fmt(Math.max(mx,t2??mx))}° / ↓${fmt(Math.min(mn,t2??mn))}°`:''}<br>${fullDay(nowK)}, ${hh(nowK)}<br><span class="hsrc"><button class="nacam" title="Netatmo zo snímky" aria-label="Netatmo zo snímky"></button>${NA?NA.manual?`Vzduch: Netatmo zo snímky (${NA.n} st., meranie ${hh(localKey(new Date(NA.fetched)))}, platí do ${hh(localKey(new Date(NA.fetched+60*60e3)))})${NA.rain1h!=null?` · zrážkomer ${fmt(NA.rain1h)} mm/h`:''}${NA.p!=null?` · tlak ${Math.round(NA.p)} hPa`:''}`:`Vzduch: Netatmo${NA.stale?` (posledné úspešné meranie o ${hh(localKey(new Date(NA.fetched)))}, Netatmo teraz nedostupné)`:''}, priemer ${NA.n} z ${(NA.stations||[]).length||NA.found||NA.n} staníc v oblasti${(()=>{const u=(NA.stations||[]).filter(o=>o.used&&o.t!=null).map(o=>o.t); return u.length>1?` (${fmt(Math.min(...u))} až ${fmt(Math.max(...u))} °C)`:''})()}${NA.rain1h!=null?` · zrážkomer ${fmt(NA.rain1h)} mm/h${NA.rain24h!=null?', 24 h '+fmt(NA.rain24h)+' mm':''}`:''}${NA.p!=null?` · tlak ${Math.round(NA.p)} hPa`:''}${NA.gust!=null?` · nárazy ${Math.round(NA.gust)} km/h`:''}`:`Vzduch: model ${cur.src==='aladin'?'SHMÚ ALADIN':'Open-Meteo'} – Netatmo dočasne nedostupné${NAERR?' ('+NAERR+')':''}`}</span>`;
+    $('hSub').innerHTML=`Povrch ${fmt(cur.ts)} °C · rosný bod ${fmt(td)} °C${rhN!=null?' · vlhkosť '+rhN+' %':''}<br>Sneh túto hodinu ${fmt(D.ctx.pc&&D.ctx.pc[i0]?D.ctx.pc[i0].cm:(cur.snow||0))} cm${mx>-99?` · ↑${fmt(Math.max(mx,t2??mx))}° / ↓${fmt(Math.min(mn,t2??mn))}°`:''}<br>${fullDay(nowK)}, ${hh(nowK)}<button class="nacam ${NA&&!NA.manual&&(!NA.stale||Date.now()-NA.fetched<=30*60e3)?'ok':NA?'':'bad'}" title="Zdroj merania (ťuknutím zobraziť)" aria-label="Zdroj merania"></button><span class="hsrc">${NA?NA.manual?`Vzduch: Netatmo zo snímky (${NA.n} st., meranie ${hh(localKey(new Date(NA.fetched)))}, platí do ${hh(localKey(new Date(NA.fetched+60*60e3)))})${NA.rain1h!=null?` · zrážkomer ${fmt(NA.rain1h)} mm/h`:''}${NA.p!=null?` · tlak ${Math.round(NA.p)} hPa`:''}`:`Vzduch: Netatmo${NA.stale?` (posledné úspešné meranie o ${hh(localKey(new Date(NA.fetched)))}, Netatmo teraz nedostupné)`:''}, priemer ${NA.n} z ${(NA.stations||[]).length||NA.found||NA.n} staníc v oblasti${(()=>{const u=(NA.stations||[]).filter(o=>o.used&&o.t!=null).map(o=>o.t); return u.length>1?` (${fmt(Math.min(...u))} až ${fmt(Math.max(...u))} °C)`:''})()}${NA.rain1h!=null?` · zrážkomer ${fmt(NA.rain1h)} mm/h${NA.rain24h!=null?', 24 h '+fmt(NA.rain24h)+' mm':''}`:''}${NA.p!=null?` · tlak ${Math.round(NA.p)} hPa`:''}${NA.gust!=null?` · nárazy ${Math.round(NA.gust)} km/h`:''}`:`Vzduch: model ${cur.src==='aladin'?'SHMÚ ALADIN':'Open-Meteo'} – Netatmo dočasne nedostupné${NAERR?' ('+NAERR+')':''}`} · <button class="nashot">načítať zo snímky</button></span>`;
     $('hDet').innerHTML=S.nowDet==='1'?$('stWhy').innerHTML:''; }
   document.title=(c.L>=2?'⚠ ':'')+LVL[c.L].s+' · Zimná údržba';
 }
